@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
-| **Gemini 4 Neon (XHigh)** | Antigravity CLI | **PASS (100%)** | 1936.1s | [`articulated-dynamics/storm-titan/gemini-4-neon/`](articulated-dynamics/storm-titan/gemini-4-neon/) |
-| **Gemini 4 Hydrogen (XHigh)** | Antigravity CLI | **PASS (100%)** | 1255.7s | [`articulated-dynamics/storm-titan/gemini-4-hydrogen/`](articulated-dynamics/storm-titan/gemini-4-hydrogen/) |
-| **Codex GPT 6.2 Astra (Max)** | Codex CLI | **PASS (100%)** | 3130.5s | [`articulated-dynamics/storm-titan/codex-gpt-6.2-astra/`](articulated-dynamics/storm-titan/codex-gpt-6.2-astra/) |
+| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 16365.5s | [`vehicle-dynamics/f1-night-duel/glm-5.4/`](vehicle-dynamics/f1-night-duel/glm-5.4/) |
+| **Codex GPT 6.2 Astra (Max)** | Codex CLI | **PASS (100%)** | 3192.5s | [`vehicle-dynamics/f1-night-duel/codex-gpt-6.2-astra/`](vehicle-dynamics/f1-night-duel/codex-gpt-6.2-astra/) |
+| **Codex GPT 6.2 Sol (Max)** | Codex CLI | **PASS (100%)** | 2128.0s | [`vehicle-dynamics/f1-night-duel/codex-gpt-6.2-sol/`](vehicle-dynamics/f1-night-duel/codex-gpt-6.2-sol/) |
 
-*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](articulated-dynamics/storm-titan/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
+*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](vehicle-dynamics/f1-night-duel/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
