@@ -10,7 +10,7 @@
 - **Wall-Clock Duration**: 2702.74s
 - **Agent Turns / Steps**: 53
 - **Tool Calls**: 79
-- **Input Tokens (Uncached)**: 3,894,288
+- **Input Tokens (Uncached)**: 172,048
 - **Cached Read Tokens**: 3,722,240
 - **Cache Creation Tokens**: 0
 - **Thinking / Reasoning Tokens**: 0
