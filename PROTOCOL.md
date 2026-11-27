@@ -10,9 +10,10 @@ This file records which version of the execution protocol produced each set of r
 
 **Mixed tables.** Water Balloon and Prince Rupert's Drop therefore contain both v1.0 and v1.1 rows. Each row's `protocol_version` is recorded in `telemetry.json` (backfilled 2026-11-17 from `started_at`; the v1.0/v1.1 boundary is the start of the first F1 run). Compare only rows with the same `protocol_version`, and read wall-clock across versions as approximate. The v1.0 rows have not been re-run under v1.1.
 
+**Effort rule.** Every model runs at the highest reasoning effort its harness offers, so each is measured at its ceiling. The top level is named differently per model: Gemini 4 Argon/Carbon and ERNIE top out at High, Gemini 4 Hydrogen and Qwen 4 Max (OpenCode) at XHigh, all others at Max. Effort is recorded per row (`reasoning_effort`).
+
 **Known confounds inside a benchmark** (not protocol differences, but they limit head-to-head reading):
 
-- *Reasoning effort differs by model.* Gemini 4 Argon/Carbon and ERNIE ran at High; Gemini 4 Hydrogen and Qwen 4 Max (OpenCode) at XHigh; all others at Max. Effort is recorded per row (`reasoning_effort`).
 - *Harness versions differ within a benchmark* for rows produced before the "same version per round" rule: Water Balloon has Claude Code 2.1.322 and 2.1.325, Codex CLI 0.167.1 and 0.169.0, Antigravity CLI 1.5.6 and 1.5.7; Prince Rupert's Drop has Codex CLI 0.167.1 and 0.168.0. Versions are recorded per row (`harness_version`).
 - *Telemetry columns are only comparable within one harness.* Harnesses count turns, uncached input and cache reads differently (e.g. Kimi Code reports 2 turns; MiniMax Code reports none).
 - *The grader checks the page and player, not the scene.* All 18 checks cover structure, countdown, dock, determinism, network and errors; none verifies scene content (for F1: car colours, finish margin, exposure limits, DRS). 100% means "meets the shell contract". Scene quality is judged by review.
