@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
-| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 3955.7s | [`ballistics/water-balloon/glm-5.4/`](ballistics/water-balloon/glm-5.4/) |
-| **Codex GPT 6 Astra (Max)** | Codex CLI | **PASS (100%)** | 1111.8s | [`ballistics/water-balloon/codex-gpt-6-astra/`](ballistics/water-balloon/codex-gpt-6-astra/) |
-| **Codex GPT 6.2 Astra (Max)** | Codex CLI | **PASS (100%)** | 2318.8s | [`ballistics/water-balloon/codex-gpt-6.2-astra/`](ballistics/water-balloon/codex-gpt-6.2-astra/) |
+| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 3324.2s | [`materials/prince-ruperts-drop/glm-5.4/`](materials/prince-ruperts-drop/glm-5.4/) |
+| **Codex GPT 6 Astra (Max)** | Codex CLI | **PASS (100%)** | 1617.0s | [`materials/prince-ruperts-drop/codex-gpt-6-astra/`](materials/prince-ruperts-drop/codex-gpt-6-astra/) |
+| **Codex GPT 6.2 Astra (Max)** | Codex CLI | **PASS (100%)** | 2054.5s | [`materials/prince-ruperts-drop/codex-gpt-6.2-astra/`](materials/prince-ruperts-drop/codex-gpt-6.2-astra/) |
 
-*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](ballistics/water-balloon/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
+*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](materials/prince-ruperts-drop/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*

@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prince Rupert's Drop: Bullet Impact vs. Tail Snip</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #161922 0%, #090a0f 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#countdown {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  pointer-events: none;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+
+#dock {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: 536px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: rgba(15, 17, 23, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+#dock button {
+  font-family: inherit;
+  line-height: 1;
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.dock-sep {
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#btn-refire {
+  width: 78px;
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#btn-refire:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#btn-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  cursor: pointer;
+}
+#btn-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.speed-pill {
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.speed-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.speed-pill.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+#scrubber {
+  width: 157px;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+#scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+#scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="countdown" aria-hidden="true">3</div>
+
+<div id="dock" role="toolbar" aria-label="Simulation Controls">
+  <button id="btn-refire" type="button" aria-label="Re-fire" title="Re-fire">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.19"/>
+    </svg>
+    <span>Re-fire</span>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <button id="btn-toggle" type="button" aria-label="Pause" title="Play / Pause">
+    <svg id="icon-pause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1"/>
+      <rect x="14" y="4" width="4" height="16" rx="1"/>
+    </svg>
+    <svg id="icon-play" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="display:none;">
+      <path d="M8 5v14l11-7z"/>
+    </svg>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <div id="speed-group" role="radiogroup" aria-label="Playback Speed">
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.25">0.25×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button>
+    <button class="speed-pill is-active" type="button" role="radio" aria-checked="true" data-speed="1.0">1.0×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="2.0">2.0×</button>
+  </div>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <input id="scrubber" type="range" min="0" max="8" step="0.001" value="0" aria-label="Timeline Scrubber">
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   Prince Rupert's Drop — bullet impact vs. tail snip
+   Everything visible is a pure function of simTime (renderAt(t)), driven
+   by a seeded PRNG (Mulberry32, seed 42) so scrubbing / replay is exact.
+   ===================================================================== */
+
+/* ---------- deterministic PRNG: Mulberry32, seed 42 ---------- */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(42);
+
+/* ---------- math helpers ---------- */
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const smoother = (x) => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+
+/* ---------- timeline (seconds of simTime) ---------- */
+const DURATION = 8;
+const T_IMPACT = 1.2;
+const T_CLOSE0 = 2.6, T_CLOSED = 3.8, T_CUT = 3.95;
+const T_FLASH0 = 3.95, T_FLASH_LEN = 0.4;
+const T_FRONT0 = 4.4, T_FRONT1 = 5.8, T_BURST = 5.8;
+const FRONT_P = 1.3;
+const BULLET_SPEED = 6.5;
+const BULLET_SCALE = 1.15;
+
+function sFrontAt(t) {
+  const u = clamp01((t - T_FRONT0) / (T_FRONT1 - T_FRONT0));
+  return sCut * (1 - Math.pow(u, FRONT_P));
+}
+function tSpawnAt(s) {
+  return T_FRONT0 + (T_FRONT1 - T_FRONT0) * Math.pow(clamp01(1 - s / sCut), 1 / FRONT_P);
+}
+function flashAt(t) {
+  const u = (t - T_FLASH0) / T_FLASH_LEN;
+  if (u < 0 || u > 1) return 0;
+  return u < 0.15 ? u / 0.15 : Math.pow(1 - (u - 0.15) / 0.85, 1.6);
+}
+function impactFlashAt(t) {
+  return t >= T_IMPACT ? Math.exp(-(t - T_IMPACT) * 10) * smooth((t - T_IMPACT) / 0.03) : 0;
+}
+function burstAt(t) {
+  return t >= T_BURST ? Math.exp(-(t - T_BURST) * 5) : 0;
+}
+
+/* ---------- DOM ---------- */
+const canvas = document.getElementById('stage');
+const countdownEl = document.getElementById('countdown');
+const btnToggle = document.getElementById('btn-toggle');
+const btnRefire = document.getElementById('btn-refire');
+const iconPause = document.getElementById('icon-pause');
+const iconPlay = document.getElementById('icon-play');
+const scrubber = document.getElementById('scrubber');
+const pills = Array.prototype.slice.call(document.querySelectorAll('.speed-pill'));
+
+/* ---------- renderer / camera / scene ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setClearColor(0x000000, 0);
+
+const CAM_DIST = 9.5;
+const CAM_TARGET = new THREE.Vector3(0, 0.08, 0);
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, CAM_TARGET.y, CAM_DIST);
+camera.lookAt(CAM_TARGET);
+
+const scene = new THREE.Scene();
+
+/* ---------- in-memory studio lightbox -> PMREM env + reflection cubemap ---------- */
+function buildStudioScene() {
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x06070b);
+  const panel = (w, h, color, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    s.add(m);
+  };
+  panel(7, 4, new THREE.Color(1.4, 1.5, 1.7), -5, 6, 5);      // cool-white key softbox
+  panel(2.5, 9, new THREE.Color(0.2, 1.0, 1.3), 7, 1, -3);    // cyan rim strip
+  panel(2.5, 9, new THREE.Color(1.1, 0.2, 0.75), -7, -1, -3); // magenta rim strip
+  panel(12, 1.2, new THREE.Color(1.0, 1.05, 1.15), 0, 8, 1);  // top light bar
+  panel(6, 3, new THREE.Color(0.45, 0.5, 0.6), 5, -3, 6);     // soft fill
+  panel(14, 14, new THREE.Color(0.06, 0.07, 0.1), 0, -9, 0);  // floor bounce
+  return s;
+}
+const studioScene = buildStudioScene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(studioScene, 0.04);
+scene.environment = envRT.texture;
+pmrem.dispose();
+const cubeRT = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const cubeCam = new THREE.CubeCamera(0.1, 100, cubeRT);
+cubeCam.update(renderer, studioScene);
+
+/* ---------- three-point studio lighting + rim accents ---------- */
+const keyLight = new THREE.DirectionalLight(0xdfe9ff, 1.6);
+keyLight.position.set(-4, 6, 5);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+fillLight.position.set(5, -2, 4);
+const rimCyan = new THREE.DirectionalLight(0x38e0ff, 1.2);
+rimCyan.position.set(5, 4, -4);
+const rimMagenta = new THREE.DirectionalLight(0xff3aa8, 0.9);
+rimMagenta.position.set(-5, -3, -3);
+const hemi = new THREE.HemisphereLight(0x8fb8ff, 0x10121a, 0.3);
+scene.add(keyLight, fillLight, rimCyan, rimMagenta, hemi);
+
+const flashLight = new THREE.PointLight(0xbfe6ff, 0, 6);   // triboluminescence at the cut
+const impactLight = new THREE.PointLight(0xffe2c0, 0, 5);  // lead impact
+const burstLight = new THREE.PointLight(0xd8f0ff, 0, 9);   // final disintegration
+scene.add(flashLight, impactLight, burstLight);
+
+/* ---------- drop spine / radius profile / frames ---------- */
+const RB = 0.56, AB = 0.62, AN = 1.22, RN = 0.075, RTIP = 0.004;
+const IMPACT_Y = -1.75 + AB;   // bulb equator height
+const PIVOT_Y = -0.53;         // clamp height (neck)
+const spineCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, -1.75, 0),
+  new THREE.Vector3(0, -1.25, 0),
+  new THREE.Vector3(0, -0.55, 0),
+  new THREE.Vector3(0.01, 0.05, 0.0),
+  new THREE.Vector3(0.07, 0.6, 0.03),
+  new THREE.Vector3(0.19, 1.1, 0.12),
+  new THREE.Vector3(0.3, 1.5, 0.26),
+  new THREE.Vector3(0.2, 1.84, 0.46),
+  new THREE.Vector3(-0.06, 1.94, 0.6)
+], false, 'centripetal');
+spineCurve.arcLengthDivisions = 1200;
+const SPINE_LEN = spineCurve.getLength();
+function radiusAt(a) {
+  if (a <= 0) return 0;
+  if (a < AB) { const u = (AB - a) / AB; return RB * Math.sqrt(Math.max(0, 1 - u * u)); }
+  if (a < AN) return RB + (RN - RB) * smooth((a - AB) / (AN - AB));
+  const u = clamp01((a - AN) / (SPINE_LEN - AN));
+  return RN * Math.pow(1 - u, 1.35) + RTIP * (1 - 0.5 * u);
+}
+const sCut = 1 - 0.55 / SPINE_LEN;            // where the nippers sever the tail
+const P_CUT = spineCurve.getPointAt(sCut);    // local (= world) cut point
+
+const NS = 200, NTH = 48;
+const frames = [];
+{
+  let Nv = new THREE.Vector3(1, 0, 0);
+  for (let i = 0; i <= NS; i++) {
+    const s = i / NS;
+    const C = spineCurve.getPointAt(s);
+    const T = spineCurve.getTangentAt(s).normalize();
+    Nv = Nv.clone().addScaledVector(T, -Nv.dot(T)).normalize();
+    const B = new THREE.Vector3().crossVectors(T, Nv);
+    const a = s * SPINE_LEN;
+    const r = radiusAt(a);
+    const h = 0.004, a0 = Math.max(0, a - h), a1 = a + h;
+    const rp = (radiusAt(a1) - radiusAt(a0)) / (a1 - a0);
+    frames.push({ C, T, N: Nv, B, r, rp: Math.max(-40, Math.min(40, rp)) });
+  }
+}
+const _F = { C: new THREE.Vector3(), T: new THREE.Vector3(), N: new THREE.Vector3(), B: new THREE.Vector3(), r: 0 };
+function frameAt(s) {
+  const f = clamp01(s) * NS;
+  const i0 = Math.min(NS - 1, Math.floor(f));
+  const w = f - i0;
+  const A = frames[i0], Bf = frames[i0 + 1];
+  _F.C.lerpVectors(A.C, Bf.C, w);
+  _F.T.lerpVectors(A.T, Bf.T, w).normalize();
+  _F.N.lerpVectors(A.N, Bf.N, w).normalize();
+  _F.B.lerpVectors(A.B, Bf.B, w).normalize();
+  _F.r = A.r + (Bf.r - A.r) * w;
+}
+
+function buildDropGeometry() {
+  const nv = (NS + 1) * (NTH + 1);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+  const aS = new Float32Array(nv), aTheta = new Float32Array(nv), aR = new Float32Array(nv);
+  const d = new THREE.Vector3(), n = new THREE.Vector3();
+  let k = 0;
+  for (let i = 0; i <= NS; i++) {
+    const F = frames[i];
+    for (let j = 0; j <= NTH; j++) {
+      const th = j / NTH * Math.PI * 2;
+      d.copy(F.N).multiplyScalar(Math.cos(th)).addScaledVector(F.B, Math.sin(th));
+      pos[k * 3] = F.C.x + d.x * F.r;
+      pos[k * 3 + 1] = F.C.y + d.y * F.r;
+      pos[k * 3 + 2] = F.C.z + d.z * F.r;
+      n.copy(d).addScaledVector(F.T, -F.rp).normalize();
+      nor[k * 3] = n.x; nor[k * 3 + 1] = n.y; nor[k * 3 + 2] = n.z;
+      aS[k] = i / NS; aTheta[k] = th; aR[k] = F.r;
+      k++;
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < NS; i++) {
+    for (let j = 0; j < NTH; j++) {
+      const a = i * (NTH + 1) + j, b = a + 1, c = a + NTH + 1, e = c + 1;
+      idx.push(a, c, b, b, c, e);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
+  g.setAttribute('aTheta', new THREE.BufferAttribute(aTheta, 1));
+  g.setAttribute('aR', new THREE.BufferAttribute(aR, 1));
+  g.setIndex(idx);
+  return g;
+}
+const dropGeo = buildDropGeometry();
+
+/* ---------- drop group (recoil pivot at the clamp) ---------- */
+const dropGroup = new THREE.Group();
+dropGroup.position.set(0, PIVOT_Y, 0);
+scene.add(dropGroup);
+const inner = new THREE.Group();
+inner.position.set(0, -PIVOT_Y, 0);
+dropGroup.add(inner);
+
+/* ---------- custom glass shader: studio reflections + photoelastic fringes ---------- */
+const glassVert = `
+attribute float aS;
+attribute float aTheta;
+attribute float aR;
+uniform float uTime;
+uniform float uRing;
+varying float vS;
+varying float vTheta;
+varying float vR;
+varying vec3 vN;
+varying vec3 vP;
+void main() {
+  vS = aS;
+  vTheta = aTheta;
+  vR = aR;
+  vec3 pos = position + normal * (uRing * 0.012 * sin(uTime * 75.0 + aS * 28.0));
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
+  vP = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const glassFrag = `
+precision highp float;
+uniform samplerCube uEnv;
+uniform float uTime;
+uniform float uSMin;
+uniform float uSMax;
+uniform float uFront;
+uniform float uFrontW;
+uniform float uT0;
+uniform float uTLen;
+uniform float uInvP;
+uniform float uSCut;
+uniform float uStress;
+uniform float uImpact;
+uniform float uImpactAge;
+uniform vec3 uImpactPos;
+uniform float uFlash;
+uniform vec3 uFlashPos;
+uniform float uBurst;
+uniform vec3 uBurstPos;
+uniform vec3 uBulbCenter;
+uniform vec3 uRimADir;
+uniform vec3 uRimBDir;
+varying float vS;
+varying float vTheta;
+varying float vR;
+varying vec3 vN;
+varying vec3 vP;
+
+const float RB = 0.56;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+vec3 toSRGB(vec3 c) {
+  c = max(c, vec3(0.0));
+  return mix(c * 12.92, 1.055 * pow(c, vec3(0.4166667)) - 0.055, step(vec3(0.0031308), c));
+}
+vec3 levy(float o) {
+  return 0.5 + 0.5 * cos(6.2831853 * (o * 0.32 + vec3(0.02, 0.3, 0.62)));
+}
+
+void main() {
+  if (vS > uSMax || vS < uSMin) discard;
+  vec3 N = normalize(vN);
+  float backF = gl_FrontFacing ? 0.0 : 1.0;
+  N = mix(N, -N, backF);
+  vec3 V = normalize(cameraPosition - vP);
+  float NoV = clamp(dot(N, V), 0.0, 1.0);
+  float fres = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+
+  /* fracture bookkeeping: the front converts glass into a frosted wake, then shards */
+  float frontOn = step(0.0, uFront);
+  float behind = frontOn * step(uFront, vS);
+  float tSp = uT0 + uTLen * pow(clamp(1.0 - vS / uSCut, 0.0, 1.0), uInvP);
+  float bAge = max(uTime - tSp, 0.0);
+  float frost = behind * exp(-bAge * 4.0);
+  if (behind > 0.5 && frost < 0.02) discard;
+  float distAhead = max(uFront - vS, 0.0);   /* signed: how far into intact glass ahead of the front */
+
+  /* studio reflections + refraction */
+  vec3 R = reflect(-V, N);
+  vec3 refl = textureCube(uEnv, R).rgb;
+  vec3 T = refract(-V, N, 0.64);
+  if (dot(T, T) < 1e-5) T = R;
+  vec3 refr = textureCube(uEnv, T, 2.5).rgb;
+
+  /* cross-polarized photoelastic isochromatics: the head shows concentric rings about
+     its centre (integrated stress along the light path), the tail shows longitudinal bands */
+  vec3 rel = vP - uBulbCenter;
+  vec3 sp = rel - dot(rel, V) * V;
+  float br = length(sp) / RB;
+  float ang = atan(sp.y, sp.x);
+  float q = clamp(vR / RB, 0.0, 1.0);
+  float wB = smoothstep(0.2, 0.55, q);
+  float rings = 1.6 + 9.5 * pow(clamp(br, 0.0, 1.0), 2.2) + 0.6 * cos(2.0 * ang);
+  float ringPol = 0.45 + 0.55 * pow(abs(sin(2.0 * ang + 0.785)), 0.7);
+  float streaks = 1.4 + 3.4 * abs(cos(vTheta + 0.35)) + 1.2 * vS;
+  float tailPol = 0.3 + 0.7 * pow(abs(sin(vTheta + 0.785)), 1.4);
+  float ord = mix(streaks, rings, wB);
+  float pol = mix(tailPol, ringPol, wB);
+  float amp = uStress;
+  float dImp = length(vP - uImpactPos);
+  float wave = uImpact * sin(dImp * 26.0 - uImpactAge * 16.0) * exp(-dImp * 1.6);
+  ord += wave * 1.6;
+  amp += abs(wave) * 0.8;
+  float nearFront = frontOn * (1.0 - behind) * exp(-distAhead * 45.0) * uFrontW;
+  ord += nearFront * 5.0;
+  amp += nearFront * 1.2;
+  float band = frontOn * (1.0 - behind) * (1.0 - smoothstep(0.0, 0.03, distAhead)) * uFrontW;
+  float fringe = pow(0.5 + 0.5 * cos(ord * 6.2831853), 1.6);
+  vec3 fringes = levy(ord) * smoothstep(0.4, 1.4, ord) * (0.2 + 0.8 * fringe) * amp * pol * 1.3;
+  fringes *= mix(1.0, smoothstep(0.0, 0.1, br), wB);   /* the tensile core fades to dark at the ring centre */
+  float flum = dot(fringes, vec3(0.3, 0.59, 0.11));
+
+  float rimA = pow(max(dot(N, normalize(uRimADir)), 0.0), 3.0) * pow(1.0 - NoV, 1.5);
+  float rimB = pow(max(dot(N, normalize(uRimBDir)), 0.0), 3.0) * pow(1.0 - NoV, 1.5);
+
+  float flashGlow = uFlash * exp(-length(vP - uFlashPos) * 5.0);
+  float burstGlow = uBurst * exp(-length(vP - uBurstPos) * 1.8);
+
+  vec3 col = refr * (0.4 - 0.2 * backF) + refl * ((0.12 + 1.0 * fres) * (1.0 - 0.5 * backF)) + fringes
+          + rimA * vec3(0.35, 0.9, 1.0) * 0.9 + rimB * vec3(1.0, 0.35, 0.85) * 0.7
+          + band * vec3(2.2)
+          + flashGlow * vec3(0.75, 0.92, 1.0) * 2.5
+          + burstGlow * vec3(0.9, 0.97, 1.0) * 1.5;
+  float alpha = clamp(0.1 + 0.75 * fres + 0.9 * flum + band + 0.6 * flashGlow + 0.5 * burstGlow + 0.35 * (rimA + rimB), 0.0, 1.0);
+
+  /* frosted micro-crystalline wake behind the front (opaque white, fading into shards) */
+  float cell = 0.65 * hash21(vec2(floor(vS * 260.0), floor(vTheta * 15.915))) + 0.35 * hash21(vec2(floor(vS * 620.0), floor(vTheta * 34.0)));
+  vec3 jN = normalize(N + 0.35 * (vec3(cell, hash21(vec2(cell, 7.0)), hash21(vec2(3.0, cell))) - 0.5));
+  vec3 fRefl = textureCube(uEnv, reflect(-V, jN)).rgb;
+  vec3 fcol = vec3(0.82, 0.9, 1.0) * (0.45 + 0.55 * cell) * (0.6 + 0.4 * fres) + fRefl * (0.5 + 0.8 * fres) + fringes * 0.4;
+  float fm = smoothstep(0.0, 0.3, frost);
+  col = mix(col, fcol, fm);
+  alpha = mix(alpha, 0.96, fm);
+
+  gl_FragColor = vec4(toSRGB(col), alpha);
+}`;
+
+function makeGlassUniforms() {
+  return {
+    uEnv: { value: cubeRT.texture },
+    uTime: { value: 0 },
+    uRing: { value: 0 },
+    uSMin: { value: 0 },
+    uSMax: { value: 1 },
+    uFront: { value: -1 },
+    uFrontW: { value: 0 },
+    uT0: { value: T_FRONT0 },
+    uTLen: { value: T_FRONT1 - T_FRONT0 },
+    uInvP: { value: 1 / FRONT_P },
+    uSCut: { value: sCut },
+    uStress: { value: 0.5 },
+    uImpact: { value: 0 },
+    uImpactAge: { value: 0 },
+    uImpactPos: { value: new THREE.Vector3(RB, IMPACT_Y, 0) },
+    uFlash: { value: 0 },
+    uFlashPos: { value: P_CUT.clone() },
+    uBurst: { value: 0 },
+    uBurstPos: { value: new THREE.Vector3(0, IMPACT_Y, 0) },
+    uBulbCenter: { value: new THREE.Vector3(0, IMPACT_Y, 0) },
+    uRimADir: { value: new THREE.Vector3(0.6, 0.5, -0.6).normalize() },
+    uRimBDir: { value: new THREE.Vector3(-0.6, -0.5, -0.5).normalize() }
+  };
+}
+const GU = makeGlassUniforms();
+const glassMainMat = new THREE.ShaderMaterial({
+  uniforms: GU, vertexShader: glassVert, fragmentShader: glassFrag,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide
+});
+const tipUniforms = Object.assign({}, GU, { uSMin: { value: sCut }, uSMax: { value: 1 }, uRing: { value: 0 } });
+const glassTipMat = new THREE.ShaderMaterial({
+  uniforms: tipUniforms, vertexShader: glassVert, fragmentShader: glassFrag,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide
+});
+const glassMain = new THREE.Mesh(dropGeo, glassMainMat);
+glassMain.frustumCulled = false;
+inner.add(glassMain);
+
+/* severed tail tip (s >= sCut), released at the snip */
+const tipGroup = new THREE.Group();
+const tipMesh = new THREE.Mesh(dropGeo, glassTipMat);
+tipMesh.position.copy(P_CUT).multiplyScalar(-1);
+tipMesh.frustumCulled = false;
+tipGroup.add(tipMesh);
+tipGroup.visible = false;
+inner.add(tipGroup);
+
+/* ---------- shared temporaries ---------- */
+const _tmp = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _ax = new THREE.Vector3(), _sc = new THREE.Vector3(), _c = new THREE.Color();
+const _e = new THREE.Euler();
+
+/* ---------- bifurcation crack lines on the surface ---------- */
+const crackPos = [], crackS = [], crackFade = [];
+{
+  const A = new THREE.Vector3(), Bv = new THREE.Vector3(), M = new THREE.Vector3();
+  const push = (a, b, s, f) => { crackPos.push(a.x, a.y, a.z, b.x, b.y, b.z); crackS.push(s, s); crackFade.push(f, f); };
+  const surf = (s, th, out) => {
+    frameAt(s);
+    out.copy(_F.C).addScaledVector(_tmp.copy(_F.N).multiplyScalar(Math.cos(th)).addScaledVector(_F.B, Math.sin(th)), _F.r * 1.006 + 0.002);
+    return out;
+  };
+  for (let i = 0; i < 170; i++) {
+    const s0 = rand() * sCut, th0 = rand() * Math.PI * 2;
+    const ds = (rand() - 0.5) * 0.08, dth = (rand() - 0.5) * 1.6;
+    const s1 = Math.max(0, Math.min(sCut, s0 + ds));
+    surf(s0, th0, A); surf(s1, th0 + dth, Bv);
+    push(A, Bv, (s0 + s1) * 0.5, 0.5 + 0.5 * rand());
+    const sm = (s0 + s1) * 0.5, thm = th0 + dth * 0.5;
+    surf(sm, thm, M);
+    surf(Math.max(0, Math.min(sCut, sm + ds * 0.6)), thm + (rand() - 0.5) * 2.0, Bv);
+    push(M, Bv, sm + ds * 0.3, 0.4 + 0.5 * rand());
+  }
+}
+const crackGeo = new THREE.BufferGeometry();
+crackGeo.setAttribute('position', new THREE.Float32BufferAttribute(crackPos, 3));
+crackGeo.setAttribute('aS', new THREE.Float32BufferAttribute(crackS, 1));
+crackGeo.setAttribute('aFade', new THREE.Float32BufferAttribute(crackFade, 1));
+const crackMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: GU.uTime, uFront: GU.uFront, uFrontW: GU.uFrontW, uSCut: GU.uSCut,
+    uT0: { value: T_FRONT0 }, uTLen: { value: T_FRONT1 - T_FRONT0 }, uInvP: { value: 1 / FRONT_P }
+  },
+  vertexShader: `
+attribute float aS;
+attribute float aFade;
+varying float vS;
+varying float vFade;
+void main() {
+  vS = aS;
+  vFade = aFade;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragmentShader: `
+uniform float uTime;
+uniform float uFront;
+uniform float uFrontW;
+uniform float uSCut;
+uniform float uT0;
+uniform float uTLen;
+uniform float uInvP;
+varying float vS;
+varying float vFade;
+void main() {
+  float on = step(0.0, uFront) * uFrontW;
+  float tSp = uT0 + uTLen * pow(clamp(1.0 - vS / uSCut, 0.0, 1.0), uInvP);
+  float behind = step(uFront, vS) * step(0.0, uTime - tSp);
+  float aBehind = behind * exp(-max(uTime - tSp, 0.0) * 3.5);
+  float aheadF = (1.0 - behind) * exp(-max(uFront - vS, 0.0) * 55.0) * 0.55;
+  float a = on * vFade * (aBehind + aheadF);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vec3(0.85, 0.95, 1.0), a);
+}`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+});
+const crackLines = new THREE.LineSegments(crackGeo, crackMat);
+crackLines.frustumCulled = false;
+inner.add(crackLines);
+
+/* ---------- glass needle shards (InstancedMesh, analytic motion) ---------- */
+function buildNeedleGeometry() {
+  const K = 5, verts = [];
+  const top = [0, 0.55, 0], bot = [0, -0.45, 0], ring = [];
+  for (let k = 0; k < K; k++) {
+    const a = k / K * Math.PI * 2;
+    ring.push([Math.cos(a) * 0.2, 0.1, Math.sin(a) * 0.2]);
+  }
+  for (let k = 0; k < K; k++) {
+    const A = ring[k], B = ring[(k + 1) % K];
+    verts.push(top[0], top[1], top[2], A[0], A[1], A[2], B[0], B[1], B[2]);
+    verts.push(bot[0], bot[1], bot[2], B[0], B[1], B[2], A[0], A[1], A[2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const NEEDLES = 4200, CHIPS = 50, NALL = NEEDLES + CHIPS;
+const nOrg = new Float32Array(NALL * 3), nVel = new Float32Array(NALL * 3), nAxis = new Float32Array(NALL * 3);
+const nRot0 = new Float32Array(NALL * 4), nScale = new Float32Array(NALL * 3);
+const nSpawn = new Float32Array(NALL), nAngW = new Float32Array(NALL), nGrav = new Float32Array(NALL);
+function sampleS() {
+  for (let k = 0; k < 2000; k++) {
+    const s = rand() * sCut;
+    const w = 0.1 + 0.9 * Math.pow(radiusAt(s * SPINE_LEN) / RB, 1.5);
+    if (rand() < w) return s;
+  }
+  return rand() * sCut;
+}
+function fillShard(i, s, rhoMax, spawnT, speedLo, speedHi, lenLo, lenHi, upBias) {
+  frameAt(s);
+  const th = rand() * Math.PI * 2, rho = Math.sqrt(rand()) * rhoMax * _F.r;
+  _tmp.copy(_F.N).multiplyScalar(Math.cos(th)).addScaledVector(_F.B, Math.sin(th));
+  nOrg[i * 3] = _F.C.x + _tmp.x * rho;
+  nOrg[i * 3 + 1] = _F.C.y + _tmp.y * rho;
+  nOrg[i * 3 + 2] = _F.C.z + _tmp.z * rho;
+  const spd = speedLo + (speedHi - speedLo) * rand();
+  const rad = spd * (0.7 + 0.6 * rand()), along = -spd * 0.8 * rand(), jit = spd * 0.25;
+  nVel[i * 3] = _tmp.x * rad + _F.T.x * along + (rand() - 0.5) * jit;
+  nVel[i * 3 + 1] = _tmp.y * rad + _F.T.y * along + (rand() - 0.5) * jit + upBias;
+  nVel[i * 3 + 2] = _tmp.z * rad + _F.T.z * along + (rand() - 0.5) * jit;
+  nSpawn[i] = spawnT;
+  _e.set(rand() * 6.2832, rand() * 6.2832, rand() * 6.2832);
+  _q.setFromEuler(_e);
+  nRot0[i * 4] = _q.x; nRot0[i * 4 + 1] = _q.y; nRot0[i * 4 + 2] = _q.z; nRot0[i * 4 + 3] = _q.w;
+  _tmp.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
+  nAxis[i * 3] = _tmp.x; nAxis[i * 3 + 1] = _tmp.y; nAxis[i * 3 + 2] = _tmp.z;
+  nAngW[i] = 2 + 12 * rand();
+  const L = lenLo + (lenHi - lenLo) * rand();
+  const W = L * (0.08 + 0.12 * rand());
+  nScale[i * 3] = W; nScale[i * 3 + 1] = L; nScale[i * 3 + 2] = W * (0.6 + 0.8 * rand());
+  return _F.r;
+}
+const needleMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, metalness: 0.15, roughness: 0.12, flatShading: true, envMapIntensity: 1.4,
+  emissive: 0x0b1a24, emissiveIntensity: 1
+});
+const needleMesh = new THREE.InstancedMesh(buildNeedleGeometry(), needleMat, NALL);
+needleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+needleMesh.frustumCulled = false;
+for (let i = 0; i < NALL; i++) needleMesh.setMatrixAt(i, _zero);
+{
+  for (let i = 0; i < NEEDLES; i++) {
+    const s = sampleS();
+    const r = fillShard(i, s, 1.0, tSpawnAt(s), 1.2, 3.0, 0.03, 0.14, 0);
+    const k = 0.55 + 0.45 * Math.sqrt(r / RB);
+    nScale[i * 3] *= k; nScale[i * 3 + 1] *= k; nScale[i * 3 + 2] *= k;
+    /* a fifth of the needles are fine, slow "drifters" that linger and sink under gravity */
+    if (rand() < 0.2) {
+      const slow = 0.1 + 0.2 * rand();
+      nVel[i * 3] *= slow; nVel[i * 3 + 1] *= slow; nVel[i * 3 + 2] *= slow;
+      nGrav[i] = 0.12 + 0.16 * rand();
+    } else {
+      nGrav[i] = 1;
+    }
+    needleMesh.setColorAt(i, _c.setHSL(0.52 + (rand() - 0.5) * 0.25, 0.3 * rand(), 0.86 + 0.14 * rand()));
+  }
+  for (let i = NEEDLES; i < NALL; i++) {
+    fillShard(i, sCut + (rand() - 0.5) * 0.01, 1.2, T_CUT, 0.4, 1.4, 0.012, 0.04, 0.2);
+    nGrav[i] = 0.5;
+    needleMesh.setColorAt(i, _c.setHSL(0.55, 0.2, 0.95));
+  }
+  needleMesh.instanceColor.needsUpdate = true;
+}
+inner.add(needleMesh);
+
+/* ---------- silica dust (Points, fully analytic in the vertex shader) ---------- */
+const DUST = 2800, DCHIPS = 70, DALL = DUST + DCHIPS;
+const dOrg = new Float32Array(DALL * 3), dVel = new Float32Array(DALL * 3);
+const dSpawn = new Float32Array(DALL), dSize = new Float32Array(DALL), dSeed = new Float32Array(DALL);
+{
+  const put = (i, s, rhoMax, spawnT, speedLo, speedHi) => {
+    frameAt(s);
+    const th = rand() * Math.PI * 2, rho = Math.sqrt(rand()) * rhoMax * _F.r;
+    _tmp.copy(_F.N).multiplyScalar(Math.cos(th)).addScaledVector(_F.B, Math.sin(th));
+    dOrg[i * 3] = _F.C.x + _tmp.x * rho;
+    dOrg[i * 3 + 1] = _F.C.y + _tmp.y * rho;
+    dOrg[i * 3 + 2] = _F.C.z + _tmp.z * rho;
+    const spd = speedLo + (speedHi - speedLo) * rand();
+    dVel[i * 3] = _tmp.x * spd + (rand() - 0.5) * 0.3;
+    dVel[i * 3 + 1] = _tmp.y * spd + (rand() - 0.5) * 0.3;
+    dVel[i * 3 + 2] = _tmp.z * spd + (rand() - 0.5) * 0.3;
+    dSpawn[i] = spawnT;
+    dSize[i] = 1.5 + 3.0 * rand();
+    dSeed[i] = rand();
+  };
+  for (let i = 0; i < DUST; i++) { const s = sampleS(); put(i, s, 1.1, tSpawnAt(s), 0.5, 1.6); }
+  for (let i = DUST; i < DALL; i++) put(i, sCut + (rand() - 0.5) * 0.01, 1.3, T_CUT, 0.3, 0.9);
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dOrg, 3));
+dustGeo.setAttribute('aVel', new THREE.BufferAttribute(dVel, 3));
+dustGeo.setAttribute('aSpawn', new THREE.BufferAttribute(dSpawn, 1));
+dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dSize, 1));
+dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dSeed, 1));
+const dustMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }, uCamDist: { value: CAM_DIST } },
+  vertexShader: `
+attribute vec3 aVel;
+attribute float aSpawn;
+attribute float aSize;
+attribute float aSeed;
+uniform float uTime;
+uniform float uPixelRatio;
+uniform float uCamDist;
+varying float vAlpha;
+void main() {
+  float age = uTime - aSpawn;
+  float alive = step(0.0, age);
+  float tb = max(uTime - ${T_BURST.toFixed(3)}, 0.0);
+  float k = 0.05 * age + 0.5 * tb;
+  vec3 p = position + aVel * k;
+  p.y -= 0.35 * tb * tb;
+  float sw = min(age, 1.0);
+  p.x += 0.05 * sin(uTime * 1.7 + aSeed * 6.2831) * sw;
+  p.z += 0.05 * cos(uTime * 1.3 + aSeed * 6.2831) * sw;
+  p.y += 0.03 * sin(uTime * 2.1 + aSeed * 9.0) * sw;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  float fadeIn = smoothstep(0.0, 0.1, age);
+  float fadeOut = 1.0 - smoothstep(1.7, 2.6, tb);
+  vAlpha = alive * fadeIn * fadeOut * (0.3 + 0.45 * fract(aSeed * 7.31));
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = alive * aSize * uPixelRatio * (uCamDist / max(-mv.z, 0.1));
+  if (alive < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; }
+}`,
+  fragmentShader: `
+varying float vAlpha;
+void main() {
+  vec2 c = gl_PointCoord - vec2(0.5);
+  float d = length(c) * 2.0;
+  if (d > 1.0) discard;
+  gl_FragColor = vec4(vec3(0.72, 0.88, 1.0), sqrt(vAlpha * (1.0 - d * d)));
+}`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+dust.frustumCulled = false;
+inner.add(dust);
+
+/* ---------- lead/copper bullet with mushroom morph target ---------- */
+function bulletProfile(mush) {
+  const pts = [], nose = 12, body = 8;
+  if (!mush) {
+    pts.push(new THREE.Vector2(0, 0));
+    for (let k = 1; k <= nose; k++) {
+      const u = k / nose;
+      pts.push(new THREE.Vector2(0.13 * Math.sqrt(1 - (1 - u) * (1 - u)), -0.28 * u));
+    }
+    for (let k = 1; k <= body; k++) {
+      const u = k / body, y = -0.28 - 0.34 * u;
+      pts.push(new THREE.Vector2(y > -0.5 && y < -0.44 ? 0.12 : 0.13, y));
+    }
+    pts.push(new THREE.Vector2(0, -0.62));
+  } else {
+    pts.push(new THREE.Vector2(0, -0.02));
+    for (let k = 1; k <= nose; k++) {
+      const u = k / nose;
+      pts.push(new THREE.Vector2(0.31 * Math.pow(Math.sin(u * Math.PI * 0.5), 0.7), -0.02 - 0.13 * u));
+    }
+    for (let k = 1; k <= body; k++) {
+      const u = k / body;
+      pts.push(new THREE.Vector2(lerp(0.145, 0.13, u), -0.15 - 0.25 * u));
+    }
+    pts.push(new THREE.Vector2(0, -0.4));
+  }
+  return pts;
+}
+const bulletGeoA = new THREE.LatheGeometry(bulletProfile(false), 40);
+const bulletGeoB = new THREE.LatheGeometry(bulletProfile(true), 40);
+bulletGeoA.morphAttributes.position = [bulletGeoB.attributes.position.clone()];
+bulletGeoA.morphAttributes.normal = [bulletGeoB.attributes.normal.clone()];
+{
+  const cnt = bulletGeoA.attributes.position.count;
+  const col = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) {
+    const y = bulletGeoA.attributes.position.getY(i);
+    const lead = y > -0.295;
+    col[i * 3] = lead ? 0.62 : 0.82;
+    col[i * 3 + 1] = lead ? 0.64 : 0.50;
+    col[i * 3 + 2] = lead ? 0.68 : 0.32;
+  }
+  bulletGeoA.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+const bulletMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, vertexColors: true, metalness: 0.9, roughness: 0.32, envMapIntensity: 1.0,
+  morphTargets: true, morphNormals: true
+});
+const bullet = new THREE.Mesh(bulletGeoA, bulletMat);
+const bulletGroup = new THREE.Group();
+bulletGroup.add(bullet);
+scene.add(bulletGroup);
+
+/* ---------- metallic spall droplets ---------- */
+const SPALL = 180;
+const spOrg = new Float32Array(SPALL * 3), spVel = new Float32Array(SPALL * 3), spSize = new Float32Array(SPALL);
+for (let i = 0; i < SPALL; i++) {
+  const phi = rand() * Math.PI * 2, perp = 0.8 + 0.4 * rand(), spd = 1.0 + 2.4 * rand();
+  spVel[i * 3] = 0.3 + 1.6 * rand();
+  spVel[i * 3 + 1] = Math.cos(phi) * spd * perp;
+  spVel[i * 3 + 2] = Math.sin(phi) * spd * perp;
+  spOrg[i * 3] = RB - 0.02 + 0.04 * rand();
+  spOrg[i * 3 + 1] = IMPACT_Y + 0.03 * (rand() - 0.5);
+  spOrg[i * 3 + 2] = 0.03 * (rand() - 0.5);
+  spSize[i] = 0.008 + 0.026 * Math.pow(rand(), 1.5);
+}
+const spallMat = new THREE.MeshStandardMaterial({ color: 0x9ea3aa, metalness: 0.92, roughness: 0.35, envMapIntensity: 1.0 });
+const spallMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), spallMat, SPALL);
+spallMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+spallMesh.frustumCulled = false;
+for (let i = 0; i < SPALL; i++) spallMesh.setMatrixAt(i, _zero);
+scene.add(spallMesh);
+
+/* ---------- articulated steel nippers ---------- */
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d5dd, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.15 });
+const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x3a3e46, metalness: 0.9, roughness: 0.4 });
+const gripMat = new THREE.MeshStandardMaterial({ color: 0x1a1d23, metalness: 0.15, roughness: 0.75 });
+let leverA, leverB;
+const nippers = new THREE.Group();
+{
+  const blade = (sign, z0) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.1, 0); sh.lineTo(-0.46, 0); sh.lineTo(-0.46, sign * 0.014); sh.lineTo(-0.15, sign * 0.042);
+    sh.lineTo(0.05, sign * 0.072); sh.lineTo(0.1, sign * 0.072); sh.lineTo(0.1, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.062, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 4 });
+    g.translate(0, 0, z0);
+    return new THREE.Mesh(g, steelMat);
+  };
+  const handle = (z, preAngle) => {
+    const g = new THREE.Group();
+    const hg = new THREE.CylinderGeometry(0.03, 0.034, 0.9, 14); hg.rotateZ(-Math.PI / 2); hg.translate(0.55, 0, 0);
+    const gg = new THREE.CylinderGeometry(0.042, 0.05, 0.56, 14); gg.rotateZ(-Math.PI / 2); gg.translate(0.72, 0, 0);
+    g.add(new THREE.Mesh(hg, darkSteelMat), new THREE.Mesh(gg, gripMat));
+    g.position.z = z;
+    g.rotation.z = preAngle;
+    return g;
+  };
+  leverA = new THREE.Group(); leverA.add(blade(1, 0.0), handle(0.034, -0.14));
+  leverB = new THREE.Group(); leverB.add(blade(-1, -0.062), handle(-0.034, 0.14));
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.17, 20), darkSteelMat);
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(0.05, 0, 0);
+  nippers.add(leverA, leverB, pin);
+  nippers.position.copy(P_CUT).add(new THREE.Vector3(0.42, 0, 0));
+  scene.add(nippers);
+}
+
+/* ---------- dark anodized clamp holding the neck ---------- */
+{
+  const clampMat = new THREE.MeshStandardMaterial({ color: 0x0c0e12, metalness: 0.35, roughness: 0.7, envMapIntensity: 0.2 });
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.8, 12), clampMat);
+  arm.rotation.z = Math.PI / 2;
+  arm.position.set(-2.0, PIVOT_Y, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 12, 36), clampMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(0, PIVOT_Y, 0);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 16), clampMat);
+  collar.rotation.z = Math.PI / 2;
+  collar.position.set(-0.14, PIVOT_Y, 0);
+  scene.add(arm, ring, collar);
+}
+
+/* ---------- glow sprite textures (in-memory canvases, never appended) ----------
+   The canvas is transparent over the page gradient, so every glow is drawn with
+   stock additive blending (color and alpha both scaled by alpha): that composites
+   correctly whether the browser treats the buffer as premultiplied or straight.
+   The falloff is sqrt-shaped so the halo stays soft under both. */
+function makeGlowTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.08, 'rgba(255,255,255,0.98)');
+  grd.addColorStop(0.2, 'rgba(255,255,255,0.72)');
+  grd.addColorStop(0.4, 'rgba(255,255,255,0.38)');
+  grd.addColorStop(0.7, 'rgba(255,255,255,0.1)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(cv);
+}
+function makeFlareTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.05, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.12, 'rgba(255,255,255,0.85)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,0.5)');
+  grd.addColorStop(0.45, 'rgba(255,255,255,0.16)');
+  grd.addColorStop(0.7, 'rgba(255,255,255,0.03)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  g.globalCompositeOperation = 'lighter';
+  const streak = (horizontal) => {
+    const lg = horizontal ? g.createLinearGradient(0, 128, 256, 128) : g.createLinearGradient(128, 0, 128, 256);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg;
+    if (horizontal) g.fillRect(0, 125, 256, 6); else g.fillRect(125, 0, 6, 256);
+  };
+  streak(true);
+  streak(false);
+  return new THREE.CanvasTexture(cv);
+}
+const glowTex = makeGlowTexture();
+const flareTex = makeFlareTexture();
+function makeGlow(color, x, y, z, map) {
+  const m = new THREE.SpriteMaterial({ map: map || glowTex, color: color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+  const sp = new THREE.Sprite(m);
+  sp.position.set(x, y, z);
+  sp.visible = false;
+  scene.add(sp);
+  return sp;
+}
+const cutGlow = makeGlow(0xdff4ff, P_CUT.x, P_CUT.y, P_CUT.z + 0.05, flareTex);
+const impactGlow = makeGlow(0xffd9b0, RB + 0.05, IMPACT_Y, 0.1, flareTex);
+const burstGlowSprite = makeGlow(0xe6f4ff, 0, IMPACT_Y, 0.2, flareTex);
+const frontGlow = makeGlow(0xeaf6ff, P_CUT.x, P_CUT.y, P_CUT.z, flareTex);
+const frontLight = new THREE.PointLight(0xcfe8ff, 0, 3.5);
+scene.add(frontLight);
+const tracerMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xcfe8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+const tracer = new THREE.Sprite(tracerMat);
+tracer.scale.set(3.2, 0.14, 1);
+tracer.visible = false;
+scene.add(tracer);
+flashLight.position.copy(P_CUT);
+impactLight.position.set(RB + 0.2, IMPACT_Y, 0.3);
+burstLight.position.set(0, IMPACT_Y, 0.3);
+
+/* =====================================================================
+   renderAt(simTime): pure function of time -> exact deterministic state
+   ===================================================================== */
+function bulletState(t) {
+  if (t < T_IMPACT) return { x: RB + BULLET_SPEED * (T_IMPACT - t), y: IMPACT_Y, morph: 0, scale: 1, tilt: 0 };
+  const tau = t - T_IMPACT;
+  const morph = smoother(tau / 0.3);
+  let x = RB - 0.05 * Math.sin(Math.PI * clamp01(tau / 0.35));
+  const td = Math.max(0, tau - 0.45);
+  x += 0.7 * td;
+  const y = IMPACT_Y - 0.3 * td - 0.8 * td * td;
+  const scale = 1 - smooth((tau - 0.5) / 0.8);
+  return { x, y, morph, scale, tilt: -0.6 * td };
+}
+function nipperTheta(t) {
+  let th = 0.17;
+  if (t > T_CLOSE0) th = lerp(0.17, 0.03, smoother((t - T_CLOSE0) / (T_CLOSED - T_CLOSE0)));
+  if (t > T_CLOSED) th = 0.03 * (1 - smoother((t - T_CLOSED) / (T_CUT - T_CLOSED)));
+  return th;
+}
+
+function renderAt(t) {
+  /* --- glass / fracture state --- */
+  const front = t >= T_FRONT0 ? sFrontAt(t) : -1;
+  GU.uTime.value = t;
+  GU.uFront.value = front;
+  GU.uFrontW.value = (t >= T_FRONT0 && t < T_FRONT1) ? 1 : 0;
+  GU.uSMax.value = t < T_CUT ? 1 : sCut;
+  GU.uRing.value = t > T_IMPACT ? Math.exp(-(t - T_IMPACT) * 2.0) : 0;
+  GU.uStress.value = 0.62
+    + 0.2 * (0.5 + 0.5 * Math.sin(t * 9.0)) * smooth((t - 0.3) / 1.0)
+    + (t > T_IMPACT ? 0.25 * Math.exp(-(t - T_IMPACT) * 1.6) * (0.5 + 0.5 * Math.sin((t - T_IMPACT) * 22)) : 0);
+  GU.uImpact.value = t > T_IMPACT ? Math.exp(-(t - T_IMPACT) * 1.4) : 0;
+  GU.uImpactAge.value = Math.max(0, t - T_IMPACT);
+  const fl = flashAt(t), imf = impactFlashAt(t), bu = burstAt(t);
+  GU.uFlash.value = fl;
+  GU.uBurst.value = bu;
+  glassMain.visible = t < T_FRONT1;
+  crackLines.visible = t >= T_FRONT0 && t < T_FRONT1 + 0.3;
+  tipUniforms.uRing.value = 0;
+
+  /* incandescent crack tip racing down the spine with the front */
+  const frontOn = t >= T_FRONT0 && t < T_FRONT1;
+  frontGlow.visible = frontOn;
+  frontLight.intensity = frontOn ? 2.5 : 0;
+  if (frontOn) {
+    frameAt(front);
+    frontGlow.position.copy(_F.C);
+    frontGlow.scale.setScalar(0.3 + 0.5 * (_F.r / RB));
+    frontGlow.material.opacity = 0.9;
+    frontLight.position.copy(_F.C);
+  }
+
+  /* --- recoil about the clamp --- */
+  const tau = t - T_IMPACT;
+  dropGroup.rotation.z = tau > 0 ? -0.02 * Math.exp(-tau * 2.0) * Math.sin(tau * 28) : 0;
+
+  /* --- severed tail tip --- */
+  if (t >= T_CUT) {
+    const a = t - T_CUT;
+    tipGroup.visible = true;
+    tipGroup.position.set(P_CUT.x - 0.27 * a, P_CUT.y + 0.33 * a - 0.8 * a * a, P_CUT.z + 0.1 * a);
+    tipGroup.rotation.set(0.2 * a, 0.1 * a, 0.9 * a);
+  } else {
+    tipGroup.visible = false;
+  }
+
+  /* --- bullet --- */
+  const b = bulletState(t);
+  bulletGroup.visible = b.scale > 0.002;
+  bulletGroup.position.set(b.x, b.y, 0);
+  bulletGroup.rotation.z = Math.PI / 2 + b.tilt;
+  bullet.rotation.y = Math.min(t, T_IMPACT) * 40;
+  bullet.scale.setScalar(Math.max(b.scale, 0.001) * BULLET_SCALE);
+  bullet.morphTargetInfluences[0] = b.morph;
+  tracer.visible = t < T_IMPACT;
+  if (tracer.visible) {
+    tracer.position.set(b.x + 0.6 * BULLET_SCALE + 1.2, IMPACT_Y, 0);
+    tracerMat.opacity = 0.7;
+  }
+
+  /* --- spall --- */
+  for (let i = 0; i < SPALL; i++) {
+    const age = t - T_IMPACT;
+    if (age <= 0) { spallMesh.setMatrixAt(i, _zero); continue; }
+    const drag = (1 - Math.exp(-age * 1.1)) / 1.1;
+    const x = spOrg[i * 3] + spVel[i * 3] * drag;
+    const y = spOrg[i * 3 + 1] + spVel[i * 3 + 1] * drag - 0.8 * age * age;
+    const z = spOrg[i * 3 + 2] + spVel[i * 3 + 2] * drag;
+    const sc = spSize[i] * (1 - smooth((age - 3.0) / 1.0));
+    if (y < -4.5 || sc <= 0 || x > 6) { spallMesh.setMatrixAt(i, _zero); continue; }
+    _p.set(x, y, z); _sc.set(sc, sc, sc);
+    _m.compose(_p, _q.identity(), _sc);
+    spallMesh.setMatrixAt(i, _m);
+  }
+  spallMesh.instanceMatrix.needsUpdate = true;
+
+  /* --- nippers --- */
+  const th = nipperTheta(t);
+  leverA.rotation.z = -th;
+  leverB.rotation.z = th;
+  const retract = smoother((t - T_FRONT0) / 0.9);
+  const shudder = t > T_BURST ? 0.03 * Math.exp(-(t - T_BURST) * 3) * Math.sin((t - T_BURST) * 40) : 0;
+  nippers.position.set(P_CUT.x + 0.42 + 0.9 * retract + shudder, P_CUT.y + 0.15 * retract, P_CUT.z);
+  nippers.rotation.set(0, 0.5 * retract, -0.25 * retract);
+
+  /* --- glass needles --- */
+  const burstDt = Math.max(0, t - T_BURST);
+  for (let i = 0; i < NALL; i++) {
+    const age = t - nSpawn[i];
+    if (age <= 0) { needleMesh.setMatrixAt(i, _zero); continue; }
+    const k = 0.08 * age + 0.85 * burstDt;
+    const x = nOrg[i * 3] + nVel[i * 3] * k;
+    const y = nOrg[i * 3 + 1] + nVel[i * 3 + 1] * k - 0.8 * nGrav[i] * burstDt * burstDt;
+    const z = nOrg[i * 3 + 2] + nVel[i * 3 + 2] * k;
+    if (y < -4.5 || x * x + z * z > 36) { needleMesh.setMatrixAt(i, _zero); continue; }
+    _ax.set(nAxis[i * 3], nAxis[i * 3 + 1], nAxis[i * 3 + 2]);
+    _q.setFromAxisAngle(_ax, nAngW[i] * (0.35 * age + 0.65 * burstDt));
+    _q2.set(nRot0[i * 4], nRot0[i * 4 + 1], nRot0[i * 4 + 2], nRot0[i * 4 + 3]);
+    _q.multiply(_q2);
+    _p.set(x, y, z);
+    _sc.set(nScale[i * 3], nScale[i * 3 + 1], nScale[i * 3 + 2]);
+    _m.compose(_p, _q, _sc);
+    needleMesh.setMatrixAt(i, _m);
+  }
+  needleMesh.instanceMatrix.needsUpdate = true;
+
+  /* --- dust --- */
+  dustMat.uniforms.uTime.value = t;
+
+  /* --- flashes / lights --- */
+  cutGlow.visible = fl > 0.002;
+  if (cutGlow.visible) {
+    cutGlow.scale.setScalar(0.6 + 1.6 * fl);
+    cutGlow.material.opacity = Math.min(1, fl * 1.3);
+  }
+  flashLight.intensity = 6 * fl;
+  impactGlow.visible = imf > 0.002;
+  if (impactGlow.visible) {
+    impactGlow.scale.setScalar(0.25 + 0.6 * imf);
+    impactGlow.material.opacity = Math.min(1, imf * 1.3);
+  }
+  impactLight.intensity = 4 * imf;
+  burstGlowSprite.visible = bu > 0.002;
+  if (burstGlowSprite.visible) {
+    const gs = 0.6 + 3.0 * (1 - bu);
+    burstGlowSprite.scale.set(gs, gs, 1);
+    burstGlowSprite.material.opacity = Math.min(1, bu * 1.1);
+  }
+  burstLight.intensity = 10 * bu;
+}
+
+/* =====================================================================
+   Playback state machine: COUNTDOWN, PLAYING, PAUSED, REFIRE_HOLD, ENDED
+   ===================================================================== */
+const ST = { COUNTDOWN: 'COUNTDOWN', PLAYING: 'PLAYING', PAUSED: 'PAUSED', REFIRE_HOLD: 'REFIRE_HOLD', ENDED: 'ENDED', INIT: 'INIT' };
+let state = ST.INIT;
+let simTime = 0;
+let playbackSpeed = 1.0;
+let countdownElapsed = 0;
+let holdElapsed = 0;
+let dirty = true;                 // scene changed since the last rendered frame
+function requestRender() { dirty = true; }
+
+function setToggleUI(playing) {
+  iconPause.style.display = playing ? '' : 'none';
+  iconPlay.style.display = playing ? 'none' : '';
+  btnToggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+function hideCountdown() {
+  countdownEl.style.display = 'none';
+  countdownEl.textContent = '';
+}
+function updateCountdownUI() {
+  const n = countdownElapsed < 1 ? '3' : countdownElapsed < 2 ? '2' : '1';
+  if (countdownEl.textContent !== n) countdownEl.textContent = n;
+  countdownEl.style.display = 'block';
+}
+
+btnToggle.addEventListener('click', function () {
+  if (state === ST.PLAYING) {
+    state = ST.PAUSED;
+    setToggleUI(false);
+  } else if (state === ST.COUNTDOWN || state === ST.REFIRE_HOLD) {
+    hideCountdown();
+    simTime = 0;
+    state = ST.PAUSED;
+    setToggleUI(false);
+  } else if (state === ST.PAUSED) {
+    state = ST.PLAYING;
+    setToggleUI(true);
+    requestRender();
+  } else if (state === ST.ENDED) {
+    simTime = 0;
+    scrubber.value = '0.000';
+    hideCountdown();
+    renderAt(0);
+    state = ST.PLAYING;
+    setToggleUI(true);
+    requestRender();
+  }
+});
+
+pills.forEach(function (p) {
+  p.addEventListener('click', function () {
+    playbackSpeed = parseFloat(p.dataset.speed);
+    pills.forEach(function (q) {
+      const on = q === p;
+      q.classList.toggle('is-active', on);
+      q.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  });
+});
+
+scrubber.addEventListener('input', function () {
+  if (state === ST.COUNTDOWN || state === ST.REFIRE_HOLD) hideCountdown();
+  simTime = parseFloat(scrubber.value);
+  renderAt(simTime);
+  renderer.render(scene, camera);
+  dirty = false;
+  state = ST.PAUSED;
+  setToggleUI(false);
+});
+
+btnRefire.addEventListener('click', function () {
+  hideCountdown();
+  simTime = 0;
+  scrubber.value = '0';
+  renderAt(0);
+  renderer.render(scene, camera);
+  dirty = false;
+  setToggleUI(true);
+  holdElapsed = 0;
+  state = ST.REFIRE_HOLD;
+});
+
+window.addEventListener('resize', function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  dustMat.uniforms.uPixelRatio.value = pr;
+  requestRender();
+});
+
+/* initial resting scene (simTime = 0.000) renders before the first rAF */
+renderAt(0);
+renderer.render(scene, camera);
+
+let started = false;
+let prev = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!started) {
+    started = true;
+    prev = now;
+    state = ST.COUNTDOWN;
+    countdownElapsed = 0;
+    updateCountdownUI();
+    renderAt(0);
+    renderer.render(scene, camera);
+    dirty = false;
+    return;
+  }
+  const rawDt = (now - prev) / 1000;
+  prev = now;
+  const dt = Math.min(Math.max(rawDt, 0), 0.1);
+
+  if (state === ST.COUNTDOWN) {
+    countdownElapsed += dt;
+    if (countdownElapsed >= 3) {
+      hideCountdown();
+      state = ST.PLAYING;
+      setToggleUI(true);
+    } else {
+      updateCountdownUI();
+    }
+  } else if (state === ST.REFIRE_HOLD) {
+    holdElapsed += dt;
+    if (holdElapsed >= 1) state = ST.PLAYING;
+  } else if (state === ST.PLAYING) {
+    simTime = Math.min(DURATION, simTime + dt * playbackSpeed);
+    if (simTime >= DURATION) {
+      scrubber.value = DURATION.toFixed(3);
+      renderAt(DURATION);
+      state = ST.ENDED;
+      setToggleUI(false);
+      renderer.render(scene, camera);
+      dirty = false;
+      return;
+    }
+    scrubber.value = simTime.toFixed(3);
+  }
+  /* while paused / holding, the frame is simply held until something changes */
+  if (state === ST.PLAYING || dirty) {
+    renderAt(simTime);
+    renderer.render(scene, camera);
+    dirty = false;
+  }
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
