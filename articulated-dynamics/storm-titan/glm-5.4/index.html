@@ -1,0 +1,2934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storm Titan</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #161922 0%, #090a0f 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#countdown {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  pointer-events: none;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+
+#dock {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: 536px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: rgba(15, 17, 23, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+#dock button {
+  font-family: inherit;
+  line-height: 1;
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.dock-sep {
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#btn-refire {
+  width: 78px;
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#btn-refire:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#btn-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  cursor: pointer;
+}
+#btn-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.speed-pill {
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.speed-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.speed-pill.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+#scrubber {
+  width: 157px;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+#scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+#scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<div id="countdown" aria-hidden="true">3</div>
+
+<div id="dock" role="toolbar" aria-label="Simulation Controls">
+  <button id="btn-refire" type="button" aria-label="Re-fire" title="Re-fire">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.19"/>
+    </svg>
+    <span>Re-fire</span>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <button id="btn-toggle" type="button" aria-label="Pause" title="Play / Pause">
+    <svg id="icon-pause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1"/>
+      <rect x="14" y="4" width="4" height="16" rx="1"/>
+    </svg>
+    <svg id="icon-play" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="display:none;">
+      <path d="M8 5v14l11-7z"/>
+    </svg>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <div id="speed-group" role="radiogroup" aria-label="Playback Speed">
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.25">0.25×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button>
+    <button class="speed-pill is-active" type="button" role="radio" aria-checked="true" data-speed="1.0">1.0×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="2.0">2.0×</button>
+  </div>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <input id="scrubber" type="range" min="0" max="40" step="0.001" value="0" aria-label="Timeline Scrubber">
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* =========================================================================
+   0. Deterministic core: seeded PRNG, math helpers, clocks, terrain
+   ========================================================================= */
+const DURATION = 40;          // total active timeline, seconds
+const GRAV = 9.81;
+const STEP = 1 / 240;         // fixed physics substep for ropes and the ragdoll
+const PI = Math.PI, TAU = PI * 2, DEG = PI / 180;
+const SIM_SEED = 42, AUDIO_SEED = 4242;
+
+// Mulberry32: the only simulation random source (seed 42). Every subsystem gets
+// its own named stream derived from 42 so consumption order never cross-couples.
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+function stream(name, base) { return mulberry32((Math.imul(hashStr(name), 2654435761) ^ (base === undefined ? SIM_SEED : base)) | 0); }
+const rng = mulberry32(SIM_SEED);
+// stateless hashes (for time-indexed randomness, so each sample is history-free)
+function hashU32(x) { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; }
+function rnd2(a, b) { return hashU32(Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA77) ^ 0x27D4EB2F) / 4294967296; }
+function rnd3(a, b, c) { return hashU32(Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA77) ^ Math.imul(c | 0, 0xC2B2AE3D) ^ 0x165667B1) / 4294967296; }
+
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+const easeOut = (t) => 1 - (1 - t) * (1 - t);
+const easeIn = (t) => t * t;
+const E = { lin: (u) => u, s: smooth, sm: smoother, out: easeOut, in: easeIn,
+  out3: (u) => 1 - Math.pow(1 - u, 3), in3: (u) => u * u * u };
+
+// keyframe track: keys = [[time, value] | [time, value, easeFnForSegmentEndingHere], ...]
+function tr(t, keys) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const k = keys[i];
+    if (t <= k[0]) {
+      const p = keys[i - 1], span = k[0] - p[0];
+      if (span <= 1e-9) return k[1];
+      let u = (t - p[0]) / span;
+      u = (k.length > 2 ? k[2] : smooth)(u);
+      return p[1] + (k[1] - p[1]) * u;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+// smooth value noise (closed form, seeded)
+function trv(t, keys, out) {                          // vector track: [time, [x, y, z]] with smoothstep between keys
+  if (t <= keys[0][0]) return out.fromArray(keys[0][1]);
+  for (let i = 1; i < keys.length; i++) {
+    const k = keys[i];
+    if (t <= k[0]) {
+      const p = keys[i - 1], span = k[0] - p[0];
+      if (span <= 1e-9) return out.fromArray(k[1]);
+      const u = smooth((t - p[0]) / span);
+      return out.set(lerp(p[1][0], k[1][0], u), lerp(p[1][1], k[1][1], u), lerp(p[1][2], k[1][2], u));
+    }
+  }
+  return out.fromArray(keys[keys.length - 1][1]);
+}
+const HINT_R = [[0, [0.6, -0.3, -0.7]], [6.95, [0.6, -0.3, -0.7]], [7.25, [0.75, -0.35, -0.55]], [10.2, [0.75, -0.35, -0.55]], [10.6, [0.6, -1.0, -0.5]],
+  [11.8, [0.6, -1.0, -0.5]], [12.2, [0.8, -0.5, -0.3]], [15.8, [0.8, -0.5, -0.3]], [16.2, [0.6, -0.3, -0.7]]];
+const HINT_L = [[0, [0.6, -0.3, 0.7]], [6.0, [0.6, -0.3, 0.7]], [6.4, [0.8, -0.4, 0.5]], [10.2, [0.8, -0.4, 0.5]], [10.7, [0.6, -0.3, 0.7]], [11.8, [0.6, -0.3, 0.7]],
+  [12.3, [0.7, -0.5, 0.5]], [13.4, [0.7, -0.5, 0.5]], [13.8, [0.6, -0.3, 0.7]], [16.8, [0.6, -0.3, 0.7]], [17.3, [0.9, -0.25, 0.35]], [19.4, [0.9, -0.25, 0.35]], [19.9, [0.6, -0.3, 0.7]]];
+function n1(x, seed) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(rnd2(i, seed), rnd2(i + 1, seed), u); }
+function n2(x, y, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  return lerp(lerp(rnd3(ix, iy, seed), rnd3(ix + 1, iy, seed), ux), lerp(rnd3(ix, iy + 1, seed), rnd3(ix + 1, iy + 1, seed), ux), uy);
+}
+function n3(x, y, z, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+  const a = lerp(rnd3(ix, iy, seed + iz), rnd3(ix + 1, iy, seed + iz), ux), b = lerp(rnd3(ix, iy + 1, seed + iz), rnd3(ix + 1, iy + 1, seed + iz), ux);
+  const c = lerp(rnd3(ix, iy, seed + iz + 1), rnd3(ix + 1, iy, seed + iz + 1), ux), d = lerp(rnd3(ix, iy + 1, seed + iz + 1), rnd3(ix + 1, iy + 1, seed + iz + 1), ux);
+  return lerp(lerp(a, b, uy), lerp(c, d, uy), uz);
+}
+
+/* ---- clocks ------------------------------------------------------------ */
+// Hit-stops: each strike holds the world at the strike time, then catches up
+// linearly over the following 0.300 s.  motionTime(simTime) drives everything
+// that freezes; camera shake, sparks, HUD and audio keep using simTime.
+const HITSTOPS = [[5.0, 0.100], [12.0, 0.100], [27.0, 0.100], [29.5, 0.200]];
+function motionTime(t) {
+  let lag = 0;
+  for (let i = 0; i < HITSTOPS.length; i++) {
+    const T = HITSTOPS[i][0], D = HITSTOPS[i][1];
+    if (t < T) break;
+    const e = t - T;
+    if (e < D) lag += e; else if (e < D + 0.3) lag += D * (1 - (e - D) / 0.3);
+  }
+  return t - lag;
+}
+function simTimeOf(mt) { // inverse of motionTime (for impact times)
+  let st = mt;
+  for (let i = 0; i < HITSTOPS.length; i++) {
+    const T = HITSTOPS[i][0], D = HITSTOPS[i][1];
+    if (mt <= T) break;
+    if (mt < T + D + 0.3) { st = T + D + (mt - T) / (1 + D / 0.3); break; }
+  }
+  return st;
+}
+const mtOf = (simTime) => motionTime(simTime);
+
+// camera trauma: each event adds its trauma, linear decay 0.8/s, clamped to [0,1]
+const TRAUMA_EVENTS = [[1.0, 0.25], [2.5, 0.25], [4.0, 0.25], [5.0, 0.45], [5.5, 0.25], [7.5, 0.9], [8.2, 0.3], [12.0, 0.55],
+  [13.0, 0.7], [19.0, 0.8], [25.0, 0.5], [27.0, 0.6], [29.5, 1.0], [31.5, 0.2], [33.0, 0.3]];
+const TRAUMA_LEVELS = (() => {
+  let v = 0, tp = -1e9; const out = [];
+  for (const ev of TRAUMA_EVENTS) { v = Math.max(0, v - 0.8 * (ev[0] - tp)); v = Math.min(1, v + ev[1]); tp = ev[0]; out.push(v); }
+  return out;
+})();
+function traumaAt(t) {
+  let v = 0, tp = -1e9;
+  for (let i = 0; i < TRAUMA_EVENTS.length; i++) {
+    const te = TRAUMA_EVENTS[i][0];
+    if (te > t) break;
+    v = TRAUMA_LEVELS[i]; tp = te;
+  }
+  return clamp(v - 0.8 * (t - tp), 0, 1);
+}
+
+// global wetness 0 -> 1 over the first 30 s
+const wetnessAt = (t) => clamp(t / 30, 0, 1);
+
+/* ---- terrain ----------------------------------------------------------- */
+// Plateau disc r<=90 m with +-0.6 m noise, a rounded lip and a cliff falling away.
+function terrainH(x, z) {
+  const r = Math.sqrt(x * x + z * z);
+  let h = (n2(x * 0.045, z * 0.045, 11) - 0.5) * 0.8 + (n2(x * 0.13 + 7.3, z * 0.13 - 3.1, 23) - 0.5) * 0.34;
+  if (r > 84) h *= clamp(1 - (r - 84) / 6, 0, 1);
+  if (r > 90) { const u = clamp((r - 90) / 14, 0, 1); h -= u * u * (3 - 2 * u) * 75; }
+  return h;
+}
+
+/* =========================================================================
+   1. Titan skeleton (posed entirely in code from world time)
+   Bones: pelvis, spine, chest, head, then per side upper arm, forearm, fist,
+   thigh, shin, foot.  Bone frame: +Y along the bone, +Z roll reference, +X = Y x Z.
+   ========================================================================= */
+const V3 = THREE.Vector3;
+const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3(), _h = new V3();
+const _ik = new V3(), _d1 = new V3(), _d2 = new V3(), _d3 = new V3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _eu = new THREE.Euler();
+const _p = new V3(), _w1 = new V3(), _w2 = new V3(), _w3 = new V3();   // reserved: _ik/_h belong to ik2; _p/_w*/_q3/_q4 to their owners
+const _s1 = new V3(), _s2 = new V3(), _s3 = new V3(), _s4 = new V3();   // held across nested calls: never used inside them
+
+const B_PELVIS = 0, B_SPINE = 1, B_CHEST = 2, B_HEAD = 3, B_UAL = 4, B_FAL = 5, B_FIL = 6, B_THL = 7, B_SHL = 8, B_FTL = 9,
+  B_UAR = 10, B_FAR = 11, B_FIR = 12, B_THR = 13, B_SHR = 14, B_FTR = 15, NB = 16;
+const BONE_NAME = ['pelvis', 'spine', 'chest', 'head', 'armL_up', 'armL_lo', 'fistL', 'legL_up', 'legL_lo', 'footL',
+  'armR_up', 'armR_lo', 'fistR', 'legR_up', 'legR_lo', 'footR'];
+const CORE_R = [2.1, 1.7, 2.5, 1.5, 0.62, 0.5, 1.35, 0.9, 0.4, 0.8, 0.62, 0.5, 1.35, 0.9, 0.4, 0.8];
+// collapse: the simTime at which each bone's binding lightning fails
+const RELEASE_T = new Float64Array(NB);
+[[B_HEAD, 29.7], [B_UAL, 30.2], [B_FAL, 30.2], [B_FIL, 30.2], [B_UAR, 30.2], [B_FAR, 30.2], [B_FIR, 30.2], [B_CHEST, 30.8],
+  [B_SPINE, 31.4], [B_PELVIS, 32.0], [B_THL, 32.6], [B_SHL, 32.6], [B_FTL, 32.6], [B_THR, 32.6], [B_SHR, 32.6], [B_FTR, 32.6]]
+  .forEach((p) => { RELEASE_T[p[0]] = p[1]; });
+
+const UP = new V3(0, 1, 0);
+const SLAM_S = new V3(6, 0, -2);                 // where the right fist lands (= the hunter's position at 6.5)
+
+/* ---- torso tracks (world time) ---------------------------------------- */
+const PELVIS_X = [[0, 40], [6.0, 16, E.lin], [12.0, 16], [13.0, 19.5], [15.0, 19.5], [16.0, 16], [17.0, 16], [18.5, 16.6], [19.3, 16.0], [21.0, 16]];
+const PELVIS_Z = [[0, 0], [12.0, 0], [12.6, 0], [13.0, -1.2], [15.0, -1.2], [16.0, 0], [17.0, 0], [18.0, 0.8], [18.5, 1.6], [19.3, -1.0], [20.2, -0.6], [21.5, 0]];
+const PELVIS_H = [[0, 18], [6.0, 18], [6.3, 18.9], [6.95, 18.9], [7.5, 12.0, E.in], [10.5, 12.0], [11.2, 14.5], [12.0, 18.2], [12.4, 18.8],
+  [12.7, 14.5, E.in], [13.0, 10.4, E.in], [15.0, 10.4], [16.0, 18], [17.0, 18], [18.0, 18.7], [18.5, 17.6], [19.0, 14.0], [19.3, 13.6],
+  [20.3, 15.5], [21.5, 18]];
+const TORSO_PITCH = [[0, 3], [6.0, 3], [6.95, -12], [7.5, 65, E.in], [10.5, 65], [11.2, 34], [12.0, -6], [12.4, -22], [12.8, 0], [13.0, 12],
+  [15.0, 12], [16.0, 0], [17.0, 0], [18.0, -8], [18.5, 5], [19.0, 55], [19.3, 60], [20.3, 40], [21.5, 2], [22.5, 0], [29.5, 0], [32.6, 14]];
+const TORSO_YAW = [[0, 0], [6.0, 0], [6.6, -10], [7.5, -14], [10.5, -8], [11.4, 4], [12.0, 8], [12.4, 14], [13.0, 4], [15.0, 4], [16.0, 0],
+  [17.0, 0], [18.0, 30], [18.5, 55], [19.3, -50], [20.3, -30], [21.5, 0]];
+const TORSO_ROLL = [[0, 0], [6.0, 0], [6.6, -5], [7.5, -10], [10.5, -10], [11.4, -4], [12.0, 0], [12.4, 6], [12.8, 8], [13.0, -6],
+  [15.0, -6], [16.0, 0], [17.0, 0], [18.0, 8], [18.5, 10], [19.0, -6], [19.3, -8], [20.3, -4], [21.5, 0]];
+const FOOTFALLS = [[1.0, 0], [2.5, 1], [4.0, 0], [5.5, 1]];
+// arm targets are spherical around the shoulder: azimuth (deg, 0 = +X behind, 90 = +Z left, 180 = -X front), elevation, distance
+const ARM_R_TH_E = [[0, 250], [6.0, 250], [6.95, 195]], ARM_R_EP_E = [[0, -80], [6.0, -80], [6.95, 76]], ARM_R_D_E = [[0, 17.6], [6.0, 17.6], [6.95, 17.8]];
+const ARM_L_TH = [[0, 110], [6.0, 110], [6.8, 30], [10.5, 30], [12.0, 80], [12.5, 50], [13.0, 70], [13.4, 140], [15.0, 140], [16.0, 110],
+  [17.0, 110], [17.7, 70], [18.5, 25], [19.3, 225], [20.0, 190], [21.5, 110]];
+const ARM_L_EP = [[0, -80], [6.0, -80], [6.8, -50], [10.5, -50], [11.6, -10], [12.5, 30], [13.0, 25], [13.4, -62], [15.0, -62], [16.0, -80],
+  [17.0, -80], [18.5, 27], [19.0, -75], [19.3, -72], [20.0, -78], [21.5, -80]];
+const ARM_L_D = [[0, 17.6], [6.0, 17.6], [6.8, 18.2], [10.5, 18.2], [12.0, 18.4], [12.5, 18.6], [15.0, 18.6], [16.0, 17.6], [17.0, 17.6], [17.6, 18.6], [21.5, 17.6]];
+// right arm after the planted slam: filled at init from the slam geometry
+let ARM_R_TH = null, ARM_R_EP = null, ARM_R_D = null, D_S = 19, D_OVER = new V3(0, 1, 0);
+
+function slerpDir(a, b, t, out) {
+  const d = clamp(a.dot(b), -1, 1);
+  if (d > 0.9995) return out.copy(a).lerp(b, t).normalize();
+  const th = Math.acos(d), s = Math.sin(th), wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s;
+  return out.set(a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb).normalize();
+}
+
+// two-bone IK: returns the joint and the (reach-clamped) end. `bend` is the minimum bend fraction.
+function ik2(S, T, l1, l2, bend, hint, outJ, outE) {
+  _ik.subVectors(T, S);
+  let L = _ik.length();
+  if (L < 1e-6) { _ik.set(0, -1, 0); L = 1e-6; } else _ik.multiplyScalar(1 / L);
+  const Lc = clamp(L, Math.abs(l1 - l2) + (l1 + l2) * 0.02, (l1 + l2) * (1 - bend));
+  outE.copy(S).addScaledVector(_ik, Lc);
+  const a = (l1 * l1 - l2 * l2 + Lc * Lc) / (2 * Lc), h = Math.sqrt(Math.max(l1 * l1 - a * a, 0));
+  _h.copy(hint).addScaledVector(_ik, -hint.dot(_ik));
+  if (_h.lengthSq() < 1e-6) { _h.set(_ik.y, _ik.z, _ik.x); _h.addScaledVector(_ik, -_h.dot(_ik)); }
+  _h.normalize();
+  outJ.copy(S).addScaledVector(_ik, a).addScaledVector(_h, h);
+}
+
+function setBone(P, bi, a, b, ref, fallback) {
+  const B = P.bone[bi];
+  B.a.copy(a); B.b.copy(b);
+  B.y.subVectors(b, a);
+  const len = B.y.length(); B.len = len;
+  if (len > 1e-6) B.y.multiplyScalar(1 / len); else B.y.set(0, 1, 0);
+  B.z.copy(ref).addScaledVector(B.y, -ref.dot(B.y));
+  if (B.z.lengthSq() < 1e-4) {
+    B.z.copy(fallback).addScaledVector(B.y, -fallback.dot(B.y));
+    if (B.z.lengthSq() < 1e-4) { B.z.set(B.y.y, B.y.z, B.y.x).addScaledVector(B.y, -(B.y.x * B.y.y + B.y.y * B.y.z + B.y.z * B.y.x)); }
+  }
+  B.z.normalize();
+  B.x.crossVectors(B.y, B.z);
+  return B;
+}
+function localToWorld(B, lx, ly, lz, out) {   // ly is a fraction along the bone
+  return out.copy(B.a).addScaledVector(B.x, lx).addScaledVector(B.y, ly * B.len).addScaledVector(B.z, lz);
+}
+function worldToLocal(B, p, out) {
+  _d.subVectors(p, B.a);
+  return out.set(_d.dot(B.x), _d.dot(B.y) / Math.max(B.len, 1e-6), _d.dot(B.z));
+}
+
+function makeTitanPose() {
+  const mk = () => new V3();
+  return {
+    t: 0, pelvis: mk(), U: mk(), F: mk(), L: mk(), chest: mk(), ground: mk(), neck: mk(), headDir: mk(),
+    sh: [mk(), mk()], hip: [mk(), mk()], elbow: [mk(), mk()], wrist: [mk(), mk()], fist: [mk(), mk()],
+    knee: [mk(), mk()], ankle: [mk(), mk()], armN: [mk(), mk()], legN: [mk(), mk()],
+    bone: Array.from({ length: NB }, () => ({ a: mk(), b: mk(), x: mk(), y: mk(), z: mk(), len: 0 })),
+    headYaw: 0, headPitch: 0, walkW: 0,
+  };
+}
+
+const WALK_PLANTS = [[[-2.0, 43], [1.0, 31], [4.0, 19]], [[-0.5, 37], [2.5, 25], [5.5, 13]]];
+const SWING_T = 1.2;
+// ankle target for one foot (world). Returns the swing parameter u (or -1 in stance).
+function footTarget(side, t, out) {
+  const pl = WALK_PLANTS[side];
+  let x = pl[0][1] + 12, z = side === 0 ? 3.5 : -3.5, lift = 0, u = -1;
+  for (let i = 0; i < pl.length; i++) {
+    const tp = pl[i][0], xp = pl[i][1];
+    if (t < tp - SWING_T) break;                        // this stride has not started yet: stay on the previous plant
+    const prev = i > 0 ? pl[i - 1][1] : pl[0][1] + 12;
+    if (t < tp) { u = (t - (tp - SWING_T)) / SWING_T; x = lerp(prev, xp, smooth(u)); lift = 4.4 * Math.sin(PI * u) * (1 - 0.22 * u); }
+    else x = xp;
+  }
+  if (side === 0 && t >= 12.6 && t < 13.0) { const s = smooth((t - 12.6) / 0.4); x = lerp(19, 25.5, s); z = lerp(3.5, 4.0, s); lift = 0.25 * Math.sin(PI * (t - 12.6) / 0.4); }
+  else if (side === 0 && t >= 13.0 && t < 15.2) { x = 25.5; z = 4.0; }
+  else if (side === 0 && t >= 15.2 && t < 15.9) { const s = (t - 15.2) / 0.7; x = lerp(25.5, 18, smooth(s)); z = 4.0; lift = 1.9 * Math.sin(PI * s); u = s; }
+  else if (side === 0 && t >= 15.9) { x = 18; z = 4.0; }
+  out.set(x, terrainH(x, z) + 0.7 + lift, z);
+  return u;
+}
+
+function armTarget(side, t, sh, swing, out) {
+  if (side === 1 && t >= 6.95 && t < 10.5) {          // the slam: world-targeted fist
+    if (t < 7.5) {
+      const e = Math.pow((t - 6.95) / 0.55, 2.4);
+      _d1.subVectors(SLAM_S, sh).normalize();
+      slerpDir(D_OVER, _d1, e, _d2);
+      return out.copy(sh).addScaledVector(_d2, lerp(17.8, D_S, e));
+    }
+    return out.copy(SLAM_S);
+  }
+  let th, ep, d;
+  if (side === 1) {
+    if (t < 6.95 || !ARM_R_TH) { th = tr(t, ARM_R_TH_E); ep = tr(t, ARM_R_EP_E); d = tr(t, ARM_R_D_E); }
+    else { th = tr(t, ARM_R_TH); ep = tr(t, ARM_R_EP); d = tr(t, ARM_R_D); }
+  } else if (t >= 18.5 && t < 19.3) {                 // the low sweep
+    const s = (t - 18.5) / 0.8;
+    th = 25 + 200 * (s - 0.0812 * Math.sin(PI * s)); ep = tr(t, ARM_L_EP); d = 18.6;
+  } else { th = tr(t, ARM_L_TH); ep = tr(t, ARM_L_EP); d = tr(t, ARM_L_D); }
+  if (swing !== 0 && t < 6.5) { th += (side ? 30 : -30) * swing; ep = lerp(ep, -72, Math.abs(swing)); }
+  if (t > 21.5) th += 2.5 * Math.sin(t * 0.8 + side * 2.1);      // living sway
+  const ct = Math.cos(ep * DEG);
+  return out.set(sh.x + d * ct * Math.cos(th * DEG), sh.y + d * Math.sin(ep * DEG), sh.z + d * ct * Math.sin(th * DEG));
+}
+
+// Body pose without the head (the head aims at the hunter, so it is resolved in titanPose).
+function titanBody(t, P) {
+  t = Math.max(t, 0);
+  const px = tr(t, PELVIS_X);
+  let pz = tr(t, PELVIS_Z), ph = tr(t, PELVIS_H), yaw = tr(t, TORSO_YAW), pitch = tr(t, TORSO_PITCH), roll = tr(t, TORSO_ROLL);
+  const w = 1 - smooth((t - 6.0) / 0.5);
+  let swing = 0;
+  if (w > 0) {                                       // slow heavy walk: sink/rebound, weight shift, counter-rotation
+    let bob = 0, wl = 0, wr = 0;
+    for (const ff of FOOTFALLS) {
+      const tau = t - ff[0];
+      if (tau < -0.35 || tau > 1.0) continue;
+      bob += tau < 0 ? 0.45 * smooth((tau + 0.35) / 0.35) : 0.45 * (1 - smooth(tau / 0.6));
+      if (ff[1] === 0) wl += Math.max(0, 1 - Math.abs(tau) / 0.75); else wr += Math.max(0, 1 - Math.abs(tau) / 0.75);
+    }
+    ph -= bob * w; pz += 0.8 * (wl - wr) * w;
+    const phs = TAU * (t - 1.0) / 3;
+    yaw += 6 * Math.sin(phs) * w; roll += 2.5 * Math.sin(phs + 1.2) * w; pitch += 1.5 * Math.sin(TAU * (t - 1.0) / 1.5) * w;
+    swing = Math.sin(TAU * (t - 1.25) / 3) * w;      // arms swing late
+  }
+  if (t > 7.5 && t < 9.5) { const tau = t - 7.5; pitch += 1.8 * Math.sin(tau * 34) * Math.exp(-tau * 2.0); }   // slam tremor
+  if (t > 12.0 && t < 16.0) { const w2 = smooth((t - 12.0) / 0.35) * (1 - smooth((t - 15.7) / 0.3)); yaw += 2.2 * Math.sin(t * 8.3) * w2; pitch += 1.4 * Math.sin(t * 6.1 + 1.0) * w2; roll += 1.5 * Math.sin(t * 5.3 + 2.0) * w2; }
+  if (t > 21.5 && t < 29.5) { const w3 = smooth((t - 21.5) / 0.6) * (1 - smooth((t - 29.0) / 0.5)); yaw += 1.2 * Math.sin(t * 0.9) * w3; pitch += 0.8 * Math.sin(t * 0.7 + 1.0) * w3; }
+
+  _eu.set(roll * DEG, yaw * DEG, pitch * DEG, 'YZX');
+  _q.setFromEuler(_eu);
+  P.U.set(0, 1, 0).applyQuaternion(_q);
+  P.F.set(-1, 0, 0).applyQuaternion(_q);
+  P.L.set(0, 0, 1).applyQuaternion(_q);
+  const Pc = P.pelvis.set(px, ph, pz);
+  P.ground.set(px, 0, pz);
+  P.chest.copy(Pc).addScaledVector(P.U, 10.6);
+  P.walkW = w;
+  P.t = t;
+  const negF = _d.copy(P.F).multiplyScalar(-1);
+
+  // torso
+  _a.copy(Pc).addScaledVector(P.U, -1.4); _b.copy(Pc).addScaledVector(P.U, 1.6);
+  setBone(P, B_PELVIS, _a, _b, negF, P.L);
+  _a.copy(Pc).addScaledVector(P.U, 1.6); _b.copy(Pc).addScaledVector(P.U, 7.6);
+  setBone(P, B_SPINE, _a, _b, negF, P.L);
+  _a.copy(Pc).addScaledVector(P.U, 7.6); _b.copy(Pc).addScaledVector(P.U, 13.6);
+  setBone(P, B_CHEST, _a, _b, negF, P.L);
+  P.neck.copy(Pc).addScaledVector(P.U, 13.9);
+  _a.copy(P.neck); _b.copy(_a).addScaledVector(P.U, 6.0); _c.copy(P.F).multiplyScalar(-1);
+  setBone(P, B_HEAD, _a, _b, _c, P.L);                 // default head (straight); titanPose re-aims it
+
+  // legs
+  for (let s = 0; s < 2; s++) {
+    const hip = P.hip[s].copy(Pc).addScaledVector(P.L, s === 0 ? 3.5 : -3.5).addScaledVector(P.U, -0.6);
+    const u = footTarget(s, t, _a);
+    _c.copy(P.F); _c.y = 0; _c.normalize(); _c.addScaledVector(P.L, s === 0 ? 0.3 : -0.3);   // knees point forward, a little out
+    ik2(hip, _a, 9, 9, 0.015, _c, P.knee[s], P.ankle[s]);
+    // foot: forward with a little toe lift while swinging
+    const pe = u >= 0 ? -0.45 * Math.sin(PI * u) * (1 - u) : -0.04;
+    _d.crossVectors(_e.subVectors(P.knee[s], hip).normalize(), _f.subVectors(P.ankle[s], P.knee[s]).normalize());
+    if (_d.lengthSq() < 1e-4) _d.copy(P.L).multiplyScalar(s === 0 ? 1 : -1);
+    P.legN[s].copy(_d).normalize();
+    setBone(P, s === 0 ? B_THL : B_THR, hip, P.knee[s], _d, P.L);
+    setBone(P, s === 0 ? B_SHL : B_SHR, P.knee[s], P.ankle[s], _d, P.L);
+    _a.copy(P.ankle[s]); _b.copy(_a).addScaledVector(_c.copy(P.F).setY(0).normalize().multiplyScalar(Math.cos(pe)), 3.4).addScaledVector(UP, -0.5 + 3.4 * Math.sin(pe));
+    setBone(P, s === 0 ? B_FTL : B_FTR, _a, _b, UP, P.L);
+  }
+
+  // arms
+  for (let s = 0; s < 2; s++) {
+    const sh = P.sh[s].copy(Pc).addScaledVector(P.U, 13.0).addScaledVector(P.L, s === 0 ? 8 : -8);
+    armTarget(s, t, sh, swing, _a);
+    _b.subVectors(sh, _a).normalize();
+    _c.copy(_a).addScaledVector(_b, 1.8);                        // wrist target sits 1.8 m short of the fist tip
+    if (s === 1) trv(t, HINT_R, _d); else trv(t, HINT_L, _d);   // elbow hint: time-interpolated so the joint never snaps
+    ik2(sh, _c, 8.5, 8.5, 0.03, _d, P.elbow[s], P.wrist[s]);
+    _e.subVectors(P.wrist[s], P.elbow[s]).normalize();
+    P.fist[s].copy(P.wrist[s]).addScaledVector(_e, 1.8);
+    _f.subVectors(P.elbow[s], sh).normalize();
+    _d.crossVectors(_f, _e);
+    if (_d.lengthSq() < 1e-4) _d.copy(P.L).multiplyScalar(s === 0 ? 1 : -1);
+    P.armN[s].copy(_d).normalize();
+    setBone(P, s === 0 ? B_UAL : B_UAR, sh, P.elbow[s], _d, P.L);
+    setBone(P, s === 0 ? B_FAL : B_FAR, P.elbow[s], P.wrist[s], _d, P.L);
+    setBone(P, s === 0 ? B_FIL : B_FIR, P.wrist[s], P.fist[s], _d, P.L);
+  }
+  return P;
+}
+
+// full pose including the head, which tracks the hunter (closed-form lag by averaging)
+function titanPose(t, P) {
+  titanBody(t, P);
+  let yawH = 0, pitchH = 0, n = 0;
+  if (t < 29.5) {
+    for (let k = 0; k < 4; k++) {                    // closed-form tracking lag
+      hunterChestAt(Math.max(0, t - k * 0.07), _a);
+      _b.subVectors(_a, P.neck);
+      if (_b.lengthSq() < 1e-6) continue;
+      _b.normalize();
+      let yh = Math.atan2(_b.dot(P.L), _b.dot(P.F)) / DEG, phh = -Math.asin(clamp(_b.dot(P.U), -1, 1)) / DEG;
+      if (t >= 12.0 && t < 16.0) phh = lerp(phh, 26, 0.6);                // hangs its head while staggered
+      yawH += clamp(yh, -70, 70); pitchH += clamp(phh, -30, 25); n++;     // limited tilt: its boulders must stay clear of the chest
+    }
+    if (n > 0) { yawH /= n; pitchH /= n; }
+  }
+  if (t >= 12.0 && t < 16.0) { yawH += 6 * Math.sin(t * 2.7); pitchH += 3 * Math.sin(t * 3.1); }
+  if (t >= 29.5) { const d = smooth((t - 29.5) / 0.7); yawH = lerp(yawH, 0, d); pitchH = lerp(pitchH, 25, d); }    // droops as it dies
+  P.headYaw = yawH; P.headPitch = pitchH;
+  _q2.setFromEuler(_eu.set(0, yawH * DEG, pitchH * DEG, 'YZX'));
+  P.headDir.set(0, 1, 0).applyQuaternion(_q).applyQuaternion(_q2);
+  _a.copy(P.neck); _b.copy(_a).addScaledVector(P.headDir, 6.0);
+  _c.copy(P.F).multiplyScalar(-1);
+  setBone(P, B_HEAD, _a, _b, _c, P.L);
+  return P;
+}
+
+/* =========================================================================
+   2. Hunter: closed-form path (world time), 15-joint pose solver, ragdoll
+   Joints: 0 head, 1 chest, 2 pelvis, 3 shL, 4 shR, 5 elL, 6 elR, 7 haL, 8 haR,
+           9 hipL, 10 hipR, 11 kneL, 12 kneR, 13 ftL, 14 ftR
+   ========================================================================= */
+const H_CHEST = 1.35;
+const L_UA = 0.30, L_FA = 0.29, L_TH = 0.46, L_SH = 0.46;
+const RC_SHIN = CORE_R[B_SHL] + 0.06, RC_FARM = CORE_R[B_FAR] + 0.06, RC_CHEST = CORE_R[B_CHEST] + 0.06;
+const RC_DESIGN = 0.5;                                  // taut against the real 0.46 m wrap radius (a taut line hugs the limb; slack bulges)
+const TH0_1 = 135 * DEG, SWEEP1 = 462 * DEG;      // swing 1: start azimuth, total azimuth (1.28 turns -> >1 full wrap)
+const TPT = makeTitanPose();
+
+// tether pins (bone-local; radial set at init to face the hunter) and the three weak points
+const PIN = [
+  { bone: B_SHL, x: 0, y: 0.5, z: RC_SHIN, bIdx: -1 },
+  { bone: B_FAR, x: 0, y: 0.55, z: RC_FARM, bIdx: -1 },
+  { bone: B_CHEST, x: -1.6, y: 0.06, z: -RC_CHEST, bIdx: -1 },
+];
+const WP = [
+  { bone: B_SHL, local: new V3(), brokenAt: 5.0, exposedFrom: -1, host: -1, off: new V3(), hits: [5.0] },
+  { bone: B_UAR, local: new V3(), brokenAt: 12.0, exposedFrom: -1, host: -1, off: new V3(), hits: [12.0] },
+  { bone: B_CHEST, local: new V3(), brokenAt: 29.5, exposedFrom: 25.0, host: -1, off: new V3(), hits: [27.0, 29.5] },
+];
+function anchorAt(pin, t, out) {
+  if (pin.bIdx >= 0) return boulderPos(pin.bIdx, t, out);
+  titanBody(t, TPT);
+  return localToWorld(TPT.bone[pin.bone], pin.x, pin.y, pin.z, out);
+}
+function wpPos(i, t, out) { return out.copy(boulderPos(WP[i].host, t, _w1)).add(WP[i].off); }
+
+const K = {
+  startC: new V3(-40, 0, 10), q1: new V3(), y0: 0, L1: 0, yS: 7.4, strike1: new V3(), rec1: new V3(), diveCtl: new V3(), sC: new V3(),
+  dodge: new V3(-7, 0, -8), g2c: new V3(), L2: 0, L2a: 0, d0: new V3(0, -1, 0), d1: new V3(0, -1, 0), off2: new V3(-1.2, -0.6, -1.9),
+  rec2: new V3(-0.8, -0.9, -0.6), strike2: new V3(), dive2: new V3(), dive2v: new V3(), dive2g: new V3(),
+  land2c: new V3(1, 0, -13), hitc: new V3(), runLen0: 0, runLen1: 0, runLen2: 0, runLen3: 0, runLen4: 0, runLen5: 0,
+  rest: new V3(), restF: new V3(-1, 0, 0), restC: new V3(), g3c: new V3(), leapC: new V3(), L3: 0, dA0: new V3(0, -1, 0), dirW: new V3(0, 0, 1),
+  Lw: 5.0, strike3: new V3(), L3e: 4, dirS: new V3(0, -1, 0), dirRec: new V3(), dirOvr: new V3(), dirDown: new V3(), dirLand: new V3(),
+  landC: new V3(), L3end: 10, rollEndC: new V3(), finalC: new V3(9, 0, 2.5),
+};
+
+function rhoSolve(Theta, dy, L, rc) {       // horizontal orbit radius that keeps the rope taut around a cylinder
+  let lo = rc + 0.05, hi = L + rc;
+  const val = (m) => rc * (Theta - Math.asin(clamp(rc / m, 0, 1))) + Math.sqrt(Math.max(m * m - rc * rc + dy * dy, 1e-9));
+  if (val(lo) > L) return lo;
+  for (let i = 0; i < 34; i++) { const m = 0.5 * (lo + hi); if (val(m) < L) lo = m; else hi = m; }
+  return 0.5 * (lo + hi);
+}
+function rotY(v, ang, out) { const c = Math.cos(ang), s = Math.sin(ang); return out.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
+function faceDir(out, x, z) { const l = Math.hypot(x, z); if (l < 1e-5) return out.set(-1, 0, 0); return out.set(x / l, 0, z / l); }
+function gchest(out, x, z, h) { return out.set(x, terrainH(x, z) + h, z); }
+
+// Tether 1: fired 3.0 at the left shin, taut from 3.3, wraps the leg, strike at 5.0, released 5.6
+function swing1Chest(t, out) {
+  const s = clamp((t - 3.3) / 1.7, 0, 1);
+  anchorAt(PIN[0], t, _a);
+  const Theta = SWEEP1 * s * (0.85 + 0.15 * s);
+  const y = lerp(K.y0, K.yS, smooth(Math.pow(s, 1.1)));
+  const rho = rhoSolve(Theta, y - _a.y, K.L1, RC_DESIGN);
+  const th = TH0_1 - Theta;
+  return out.set(_a.x + rho * Math.cos(th), y, _a.z + rho * Math.sin(th));
+}
+// Tether 2: attaches to the planted right forearm at 9.3, the arm lifts the hunter from 10.5 to the shoulder
+function liftChest(t, out) {
+  const s = clamp((t - 10.5) / 1.5, 0, 1), e = smoother(s);
+  anchorAt(PIN[1], t, _a);
+  slerpDir(K.d0, K.d1, e, _d1);
+  rotY(_d1, 40 * DEG * Math.sin(PI * s), _d2);
+  return out.copy(_a).addScaledVector(_d2, lerp(K.L2a, K.L2, e));
+}
+// Tether 3: reel-in 23.8-27.0, strike, pendulum, kill, drop on the rope, land at 31.3 (= simTime 31.5)
+function tether3Len(t) {
+  if (t < 26.4) return lerp(K.L3, K.Lw, smooth((t - 23.8) / 2.6));
+  if (t < 27.0) return lerp(K.Lw, K.L3e, Math.pow((t - 26.4) / 0.6, 1.6));
+  if (t < 28.5) return K.L3e;
+  if (t < 29.5) return K.L3e + 1.7 * Math.sin(PI * (t - 28.5));         // wind-up before the killing thrust
+  if (t < 30.2) return K.L3e;
+  return lerp(K.L3e, K.L3end, smooth((t - 30.2) / 1.1));                // rope pays out as the hunter drops
+}
+function hangDir(t, out) {
+  if (t < 26.4) return slerpDir(K.dA0, K.dirW, smoother((t - 23.8) / 2.6), out);
+  if (t < 27.0) return slerpDir(K.dirW, K.dirS, Math.pow((t - 26.4) / 0.6, 1.6), out);
+  if (t < 29.7) { const sw = 0.5 + 0.5 * Math.sin(TAU * (t - 27.0) / 2.5); return slerpDir(K.dirRec, K.dirOvr, sw, out); }
+  if (t < 30.4) return slerpDir(K.dirS, K.dirDown, Math.pow((t - 29.7) / 0.7, 1.7), out);
+  return slerpDir(K.dirDown, K.dirLand, smooth((t - 30.4) / 0.9), out);
+}
+function hangChest(t, out) { anchorAt(PIN[2], t, _a); hangDir(t, _d1); return out.copy(_a).addScaledVector(_d1, tether3Len(t)); }
+
+/* ---- the path: chest position, body up, facing ------------------------- */
+function pathCore(t, o) {
+  const C = o.C, U = o.U, F = o.F;
+  o.run = 0; o.ground = false; o.aim = -1; o.tuck = 0; o.strike = 0; o.stance = 0; o.dive = 0; o.mode = 0; o.roll = 0; o.phase = 0; o.lean = 0; o.getup = undefined;
+  U.copy(UP); F.set(1, 0, 0);
+  if (t < 3.3) {                                             // approach sprint
+    const u = clamp(t / 3.3, 0, 1);
+    C.lerpVectors(K.startC, K.q1, u); C.x += 1.4 * Math.sin(PI * u); C.y = terrainH(C.x, C.z) + H_CHEST;
+    faceDir(F, K.q1.x - K.startC.x, K.q1.z - K.startC.z);
+    o.run = 1; o.ground = true; o.stride = 3.4; o.phase = (u * K.runLen0) / 3.4; o.lean = 0.36; o.mode = 1;
+    if (t > 2.95) o.aim = 0;
+    o.look.copy(F).addScaledVector(UP, 0.12);
+  } else if (t < 5.0) {                                      // swing 1
+    const s = (t - 3.3) / 1.7;
+    swing1Chest(t, C); anchorAt(PIN[0], t, _a);
+    U.subVectors(_a, C).normalize().multiplyScalar(0.6).addScaledVector(UP, 0.4).normalize();
+    swing1Chest(t + 0.004, _d1); swing1Chest(t - 0.004, _d2); faceDir(F, _d1.x - _d2.x, _d1.z - _d2.z);
+    o.aim = 0; o.tuck = 1; o.strike = smooth((s - 0.86) / 0.14); o.wp = 0; o.mode = 2;
+    wpPos(0, t, _b); o.look.copy(_b).sub(C).normalize();
+  } else if (t < 5.6) {                                      // recoil after breaking W1
+    const u = smooth((t - 5.0) / 0.6);
+    C.lerpVectors(K.strike1, K.rec1, u);
+    anchorAt(PIN[0], t, _a); U.subVectors(_a, C).normalize().multiplyScalar(0.6).addScaledVector(UP, 0.4).normalize();
+    wpPos(0, t, _b); faceDir(F, _b.x - C.x, _b.z - C.z);
+    o.aim = 0; o.tuck = 0.5; o.strike = 1 - u; o.wp = 0; o.mode = 3; o.look.copy(_b).sub(C).normalize();
+  } else if (t < 6.5) {                                      // released: dives off the knee to the slam mark
+    const u = clamp((t - 5.6) / 0.9, 0, 1), e = smoother(u);
+    const w = 1 - u, c0 = w * w, c1 = 2 * u * w, c2 = u * u;
+    C.set(c0 * K.rec1.x + c1 * K.diveCtl.x + c2 * K.sC.x, c0 * K.rec1.y + c1 * K.diveCtl.y + c2 * K.sC.y, c0 * K.rec1.z + c1 * K.diveCtl.z + c2 * K.sC.z);
+    faceDir(F, K.sC.x - K.rec1.x, K.sC.z - K.rec1.z);
+    const ln = 1.15 * Math.sin(PI * u); U.copy(UP).addScaledVector(F, ln).normalize();
+    o.dive = 1 - smooth((u - 0.7) / 0.3); o.mode = 4; o.look.copy(F).addScaledVector(UP, -0.5);
+  } else if (t < 9.3) {                                      // dodge the slam, then work back to the planted forearm
+    if (t < 7.4) {
+      const u = 1 - Math.pow(1 - (t - 6.5) / 0.9, 1.7);
+      C.lerpVectors(K.sC, K.dodge, u); C.y = terrainH(C.x, C.z) + lerp(1.0, H_CHEST, smooth((t - 6.5) / 0.45));
+      faceDir(F, K.dodge.x - K.sC.x, K.dodge.z - K.sC.z);
+      faceDir(_d, K.sC.x - K.rec1.x, K.sC.z - K.rec1.z); o.look.copy(_d).addScaledVector(UP, -0.5);   // eyes on the slam spot (set every call: never a stale value)
+      o.stride = 3.2; o.phase = (u * K.runLen1) / 3.2; o.lean = 0.34;
+    } else {
+      const u = smooth((t - 7.4) / 1.9);
+      C.lerpVectors(K.dodge, K.g2c, u); C.y = terrainH(C.x, C.z) + lerp(H_CHEST, 1.0, smooth(u));
+      faceDir(F, K.g2c.x - K.dodge.x, K.g2c.z - K.dodge.z);
+      o.stride = 1.8; o.phase = K.runLen1 / 3.2 + (u * K.runLen2) / 1.8; o.lean = 0.08;
+      if (t > 9.0) o.aim = 1;
+      anchorAt(PIN[1], t, _a); o.look.copy(_a).sub(C).normalize();
+    }
+    o.run = 1; o.ground = true; o.mode = 5;
+  } else if (t < 10.5) {                                     // braced on the tether at the planted fist
+    anchorAt(PIN[1], t, _a);
+    gchest(C, K.g2c.x, K.g2c.z, 1.0 + 0.04 * Math.sin(t * 5.0));
+    faceDir(F, _a.x - C.x, _a.z - C.z); U.copy(UP).addScaledVector(F, 0.5).normalize();
+    o.aim = 1; o.ground = true; o.stance = 1; o.mode = 6; o.look.copy(_a).sub(C).normalize();
+  } else if (t < 12.0) {                                     // carried up with the arm, strike W2
+    const s = (t - 10.5) / 1.5;
+    liftChest(t, C); anchorAt(PIN[1], t, _a);
+    U.subVectors(_a, C).normalize().multiplyScalar(0.6).addScaledVector(UP, 0.4).normalize();
+    liftChest(t + 0.004, _d1); liftChest(t - 0.004, _d2); faceDir(F, _d1.x - _d2.x, _d1.z - _d2.z);
+    o.aim = 1; o.tuck = 1; o.strike = smooth((s - 0.86) / 0.14); o.wp = 1; o.mode = 7;
+    wpPos(1, t, _b); o.look.copy(_b).sub(C).normalize();
+  } else if (t < 12.4) {                                     // recoil, tether released at 12.4
+    const u = smooth((t - 12.0) / 0.4);
+    wpPos(1, t, C); C.add(K.off2).addScaledVector(K.rec2, u);
+    U.copy(UP).addScaledVector(F.set(-0.5, 0, -0.8), 0.7).normalize();
+    o.aim = t < 12.4 ? 1 : -1; o.tuck = 0.6; o.strike = 1 - u; o.wp = 1; o.mode = 8; o.look.set(-0.3, -0.9, -0.3);
+  } else if (t < 13.5) {                                     // dive to the grass
+    const tau = t - 12.4;
+    C.copy(K.dive2v).multiplyScalar(tau).addScaledVector(K.dive2g, 0.5 * tau * tau).add(K.dive2);
+    const lv = 0.9 * (1 - smooth((tau - 0.6) / 0.5));
+    faceDir(F, K.dive2v.x, K.dive2v.z); U.copy(UP).addScaledVector(F, lv).normalize();
+    o.dive = 1 - smooth((tau - 0.6) / 0.45); o.mode = 9; o.look.copy(F).addScaledVector(UP, -0.6);
+  } else if (t < 16.0) {                                     // landed, gets its breath back
+    gchest(C, K.land2c.x, K.land2c.z, lerp(0.95, H_CHEST, smooth((t - 13.55) / 0.4)));
+    titanBody(t, TPT); faceDir(F, TPT.chest.x - C.x, TPT.chest.z - C.z);
+    o.ground = true; o.stance = 1; o.mode = 10; o.look.copy(TPT.chest).sub(C).normalize();
+  } else if (t <= 19.0) {                                     // runs back in and is caught by the sweep
+    const u = smoother(clamp((t - 16.0) / 2.7, 0, 1));
+    C.lerpVectors(K.land2c, K.hitc, u); C.y = terrainH(C.x, C.z) + H_CHEST;
+    faceDir(F, K.hitc.x - K.land2c.x, K.hitc.z - K.land2c.z);
+    o.run = 1; o.ground = true; o.stride = 2.4; o.phase = (u * K.runLen3) / 2.4; o.lean = 0.2 * (1 - smooth((t - 18.3) / 0.4)); o.mode = 11;
+    if (t > 18.3) { titanBody(t, TPT); o.look.copy(TPT.fist[0]).sub(C).normalize(); } else o.look.copy(F).addScaledVector(UP, 0.15);
+  } else if (t < 22.5) {                                     // ragdoll (19.0-21.5), then blend into the get-up
+    getupCore(Math.max(21.5, t), o); o.mode = 12;
+  } else if (t < 23.8) {                                     // sprint in and leap as tether 3 is fired
+    if (t < 23.5) {
+      const u = smooth((t - 22.5) / 1.0);
+      C.lerpVectors(K.restC, K.g3c, u); C.y = terrainH(C.x, C.z) + H_CHEST;
+      faceDir(F, K.g3c.x - K.restC.x, K.g3c.z - K.restC.z);
+      o.run = 1; o.ground = true; o.stride = 3.5; o.phase = (u * K.runLen4) / 3.5; o.lean = 0.34;
+    } else {
+      const u = smooth((t - 23.5) / 0.3);
+      C.lerpVectors(K.g3c, K.leapC, u); faceDir(F, K.g3c.x - K.restC.x, K.g3c.z - K.restC.z);
+      o.dive = 0.6; o.tuck = 0.5;
+    }
+    o.mode = 13; if (t > 23.4) o.aim = 2;
+    anchorAt(PIN[2], t, _a); o.look.copy(_a).sub(C).normalize();
+  } else if (t < 31.3) {                                     // reel-in, two strikes on W3, the drop
+    const s = clamp((t - 23.8) / 3.2, 0, 1);
+    hangChest(t, C); anchorAt(PIN[2], t, _a);
+    hangChest(t + 0.004, _d1); hangChest(t - 0.004, _d2); faceDir(F, _d1.x - _d2.x, _d1.z - _d2.z);
+    const slide = smooth((t - 30.3) / 0.7);
+    U.subVectors(_a, C).normalize().multiplyScalar(0.5 * (1 - slide)).addScaledVector(UP, 0.5 + 0.5 * slide).normalize();
+    o.aim = 2; o.tuck = 1 - 0.7 * slide; o.mode = 14;
+    if (t < 27.0) o.strike = smooth((s - 0.84) / 0.16);
+    else if (t < 29.7) { const tau = t - 27.0; o.strike = tau < 0.25 ? 1 - tau / 0.25 : smooth((tau - 1.2) / 0.8); }
+    else o.strike = 1 - smooth((t - 29.7) / 0.3);
+    o.wp = 2; wpPos(2, t, _b); o.look.copy(_b).sub(C).normalize();
+  } else if (t < 32.0) {                                     // lands (simTime 31.5), rolls clear
+    const u = clamp((t - 31.3) / 0.7, 0, 1);
+    C.lerpVectors(K.landC, K.rollEndC, u); C.y = terrainH(C.x, C.z) + lerp(1.0, 0.85, u) - 0.35 * Math.sin(PI * u);
+    faceDir(F, K.rollEndC.x - K.landC.x, K.rollEndC.z - K.landC.z);
+    o.roll = TAU * smooth(u); const R = _d1.crossVectors(F, UP);
+    _q3.setFromAxisAngle(R, o.roll); U.copy(UP).applyQuaternion(_q3);
+    o.tuck = 1; o.mode = 15; o.look.copy(F).addScaledVector(U, 0.2);
+  } else if (t < 32.8) {                                     // back on its feet (simTime 33.0)
+    const u = smooth((t - 32.0) / 0.8);
+    gchest(C, K.rollEndC.x, K.rollEndC.z, lerp(0.85, H_CHEST, u));
+    faceDir(F, K.finalC.x - K.rollEndC.x, K.finalC.z - K.rollEndC.z);
+    o.ground = true; o.stance = 1; o.mode = 16; titanBody(t, TPT); o.look.copy(TPT.chest).sub(C).normalize();
+  } else if (t < 35.3) {                                     // walks in among the fallen boulders
+    const u = smooth((t - 32.8) / 2.5);
+    C.lerpVectors(K.rollEndC, K.finalC, u); C.y = terrainH(C.x, C.z) + H_CHEST;
+    faceDir(F, K.finalC.x - K.rollEndC.x, K.finalC.z - K.rollEndC.z);
+    o.run = 1; o.ground = true; o.stride = 0.8; o.phase = (u * K.runLen5) / 0.8; o.lean = 0.05; o.mode = 17;
+    o.look.copy(F).addScaledVector(UP, -0.1);
+  } else {                                                   // aftermath: stands over the remains
+    const b = Math.sin(t * 1.4);
+    gchest(C, K.finalC.x, K.finalC.z, H_CHEST + 0.012 * b); F.set(-0.8, 0, 0.6);
+    o.ground = true; o.stance = 1; o.mode = 18; o.breath = b;
+    const up = smooth((t - 36.6) / 1.4); o.look.set(-0.9, lerp(-0.25, 0.35, up), 0.5).normalize();
+  }
+  return o;
+}
+
+function getupCore(t, o) {                                   // animated get-up, 21.5 -> 22.5 (world time)
+  const u = clamp((t - 21.5), 0, 1);
+  const pu = tr(u, [[0, 0], [0.42, 0.5, E.out], [0.72, 0.72], [1, 1]]);
+  const P = _d3.copy(K.rest).addScaledVector(K.restF, -0.12 * smooth(u)); P.y += lerp(0.22, 0.85, pu);                         // ends exactly in the standing stance
+  const lying = _d2.copy(K.restF).addScaledVector(UP, 0.25).normalize();
+  slerpDir(lying, UP, smooth(u), o.U);
+  titanBody(22.5, TPT); faceDir(o.F, TPT.chest.x - K.rest.x, TPT.chest.z - K.rest.z);
+  const R = _d1.crossVectors(o.F, o.U).normalize();
+  o.C.copy(P).addScaledVector(o.U, 0.5);
+  o.getup = u; o.restP.copy(P); o.restR.copy(R); o.restFv.copy(K.restF);
+  o.look.copy(o.F).addScaledVector(o.U, -0.2 + 0.3 * u);
+}
+
+/* ---- limbs + joint solver ---------------------------------------------- */
+const HO = { C: new V3(), U: new V3(), F: new V3(), look: new V3(), ankle: [new V3(), new V3()], wrist: [new V3(), new V3()],
+  hasAnkle: [false, false], hasWrist: [false, false], restP: new V3(), restR: new V3(), restFv: new V3() };
+
+function runFeet(o, lift) {
+  const C = o.C, R = _g.crossVectors(o.F, o.U).normalize();
+  const P = _p.copy(C).addScaledVector(o.U, -0.5);
+  for (let i = 0; i < 2; i++) {
+    const u = ((o.phase + i * 0.5) % 1 + 1) % 1;
+    let fw, h;
+    if (u < 0.42) { fw = o.stride * 0.5 * (0.5 - u / 0.42); h = 0; }
+    else { const v = (u - 0.42) / 0.58; fw = o.stride * 0.5 * (smooth(v) - 0.5); h = lift * Math.sin(PI * v); }
+    const x = P.x + o.F.x * fw + R.x * (i ? 0.12 : -0.12), z = P.z + o.F.z * fw + R.z * (i ? 0.12 : -0.12);
+    o.ankle[i].set(x, terrainH(x, z) + 0.08 + h, z); o.hasAnkle[i] = true;
+  }
+}
+function stanceFeet(o, wide) {
+  const C = o.C, R = _g.crossVectors(o.F, o.U).normalize();
+  const P = _p.copy(C).addScaledVector(o.U, -0.5);
+  for (let i = 0; i < 2; i++) {
+    const x = P.x + o.F.x * (0.1 + 0.08 * i) + R.x * (i ? wide : -wide), z = P.z + o.F.z * (0.1 + 0.08 * i) + R.z * (i ? wide : -wide);
+    o.ankle[i].set(x, terrainH(x, z) + 0.08, z); o.hasAnkle[i] = true;
+  }
+}
+function hunterPath(t, o) {
+  pathCore(t, o);
+  o.hasAnkle[0] = o.hasAnkle[1] = o.hasWrist[0] = o.hasWrist[1] = false;
+  if (o.run) runFeet(o, clamp(0.1 * o.stride, 0.08, 0.36));
+  else if (o.stance) stanceFeet(o, o.mode === 6 ? 0.3 : 0.2);
+  const R = _g.crossVectors(o.F, o.U).normalize();
+  _d.copy(o.C).addScaledVector(R, -0.19);                     // left shoulder
+  _e.copy(o.C).addScaledVector(R, 0.19);                      // right shoulder
+  const sw = Math.sin(TAU * o.phase);
+  // left arm: aims along an attached tether, otherwise swings / braces
+  if (o.aim >= 0 && !(t > 31.3)) { anchorAt(PIN[o.aim], t, _a); o.wrist[0].copy(_d).addScaledVector(_b.subVectors(_a, _d).normalize(), 0.56); o.hasWrist[0] = true; }
+  else if (o.run) { o.wrist[0].copy(_d).addScaledVector(o.U, -0.3).addScaledVector(o.F, 0.24 * sw).addScaledVector(R, -0.04); o.hasWrist[0] = true; }
+  else if (o.getup !== undefined && t < 22.5) {               // hands push off the grass
+    const gu = o.getup;
+    if (gu < 0.5) { const x = o.restP.x + o.restFv.x * 0.55 + o.restR.x * (gu < 0.3 ? -0.38 : 0.0), z = o.restP.z + o.restFv.z * 0.55 + o.restR.z * (gu < 0.3 ? -0.38 : 0.0);
+      o.wrist[0].set(x, terrainH(x, z) + 0.05, z); o.hasWrist[0] = true; }
+  }
+  // right arm (blade): cocked, extended into the strike, swept back in a dive, or swinging
+  if (o.strike > 0 && o.wp !== undefined) {
+    wpPos(o.wp, t, _a);
+    o.wrist[1].copy(_e).addScaledVector(_b.subVectors(_a, _e).normalize(), 0.58);
+    if (o.strike < 1) { _c.copy(_e).addScaledVector(o.U, -0.1).addScaledVector(o.F, -0.3).addScaledVector(R, 0.14); o.wrist[1].lerp(_c, 1 - o.strike); }
+    o.hasWrist[1] = true;
+  } else if (o.dive > 0 && o.tuck > 0) {
+    o.wrist[1].copy(_e).addScaledVector(o.U, -0.14).addScaledVector(o.F, -0.46).addScaledVector(R, 0.1); o.hasWrist[1] = true;
+    if (!o.hasWrist[0]) { o.wrist[0].copy(_d).addScaledVector(o.U, -0.14).addScaledVector(o.F, -0.46).addScaledVector(R, -0.1); o.hasWrist[0] = true; }
+  } else if (o.tuck > 0 && !o.run && !o.ground) {
+    o.wrist[1].copy(_e).addScaledVector(o.U, -0.12).addScaledVector(o.F, -0.28).addScaledVector(R, 0.13); o.hasWrist[1] = true;
+  } else if (o.run) {
+    o.wrist[1].copy(_e).addScaledVector(o.U, -0.3).addScaledVector(o.F, 0.14 * sw).addScaledVector(R, 0.06); o.hasWrist[1] = true;
+  } else if (o.roll > 0) {
+    o.wrist[1].copy(_e).addScaledVector(o.U, 0.02).addScaledVector(o.F, 0.3).addScaledVector(R, 0.1); o.hasWrist[1] = true;
+    o.wrist[0].copy(_d).addScaledVector(o.U, 0.02).addScaledVector(o.F, 0.3).addScaledVector(R, -0.1); o.hasWrist[0] = true;
+  }
+  return o;
+}
+function buildJoints(o, J) {
+  const U = o.U, F = o.F, C = o.C;
+  const R = _g.crossVectors(F, U).normalize();
+  const P = _p.copy(C).addScaledVector(U, -0.5);
+  J[1].copy(C); J[2].copy(P);
+  J[3].copy(C).addScaledVector(R, -0.19).addScaledVector(U, 0.02);
+  J[4].copy(C).addScaledVector(R, 0.19).addScaledVector(U, 0.02);
+  _f.copy(U).addScaledVector(o.look, 0.45).normalize();
+  J[0].copy(C).addScaledVector(U, 0.13).addScaledVector(_f, 0.15);
+  for (let i = 0; i < 2; i++) {
+    const hip = J[9 + i].copy(P).addScaledVector(R, i ? 0.1 : -0.1), sh = J[3 + i];
+    if (o.hasAnkle[i]) _a.copy(o.ankle[i]);
+    else _a.copy(P).addScaledVector(U, -(0.6 - 0.24 * o.tuck)).addScaledVector(R, i ? 0.13 : -0.13).addScaledVector(F, o.tuck ? -0.32 * o.tuck : 0.03).addScaledVector(U, o.roll > 0 ? 0.3 : 0);
+    _c.copy(F).addScaledVector(U, -0.25);
+    ik2(hip, _a, L_TH, L_SH, 0.03, _c, J[11 + i], J[13 + i]);
+    if (o.hasWrist[i]) _a.copy(o.wrist[i]); else _a.copy(sh).addScaledVector(U, -0.5).addScaledVector(F, 0.06).addScaledVector(R, i ? 0.06 : -0.06);
+    _c.copy(F).multiplyScalar(-1).addScaledVector(R, i ? 0.7 : -0.7).addScaledVector(U, -0.2);
+    ik2(sh, _a, L_UA, L_FA, 0.03, _c, J[5 + i], J[7 + i]);
+  }
+  return J;
+}
+function mkJ() { return Array.from({ length: 15 }, () => new V3()); }
+const JT0 = mkJ(), JT1 = mkJ(), JT2 = mkJ();
+function solvePose(t, J) { return buildJoints(hunterPath(t, HO), J); }
+
+/* ---- ragdoll: 15 point masses, stick constraints, ground ---------------- */
+const RAG_T0 = 19.0, RAG_N = 15, RAG_STEPS = 600;
+const RAG_MASS = [1, 2.2, 2.0, 0.5, 0.5, 0.45, 0.45, 0.25, 0.25, 0.8, 0.8, 0.6, 0.6, 0.45, 0.45];
+const RAG_RAD = [0.12, 0.13, 0.13, 0.08, 0.08, 0.06, 0.06, 0.05, 0.05, 0.09, 0.09, 0.06, 0.06, 0.06, 0.06];
+const RAG_LINKS = [[0, 1], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [1, 9], [1, 10], [3, 4], [3, 2], [4, 2], [3, 5], [5, 7], [4, 6], [6, 8], [2, 9], [2, 10], [9, 10], [9, 11], [11, 13], [10, 12], [12, 14]];
+const RAG_MAX = [[3, 7], [4, 8], [9, 13], [10, 14], [1, 0]];
+const RAG_REST = new Float32Array(RAG_LINKS.length), RAG_MAXL = new Float32Array(RAG_MAX.length);
+const RAG_FR = new Float64Array((RAG_STEPS + 1) * RAG_N * 3), RAG_V = new Float64Array((RAG_STEPS + 1) * RAG_N * 3);
+let RAG_DONE = 0; const RAG_HITS = [];
+function ragdollInit() {
+  solvePose(RAG_T0, JT0);
+  const rs = stream('ragdoll');
+  const w = _d3.set(3 + 5 * rs(), 1.5 * rs() - 0.75, -5 - 4 * rs());       // seeded tumble about a seeded axis
+  _d1.set(0, 0, 0); let mtot = 0;
+  for (let i = 0; i < RAG_N; i++) { _d1.addScaledVector(JT0[i], RAG_MASS[i]); mtot += RAG_MASS[i]; }
+  _d1.multiplyScalar(1 / mtot);
+  for (let i = 0; i < RAG_N; i++) {
+    _d2.subVectors(JT0[i], _d1);
+    _a.crossVectors(w, _d2).add(_b.set(-14, 9, -6));                       // launch velocity + spin
+    RAG_FR.set([JT0[i].x, JT0[i].y, JT0[i].z], i * 3);
+    RAG_V.set([_a.x, _a.y, _a.z], i * 3);
+  }
+  RAG_LINKS.forEach((l, i) => { RAG_REST[i] = JT0[l[0]].distanceTo(JT0[l[1]]); });
+  RAG_MAX.forEach((l, i) => { RAG_MAXL[i] = L_TH + L_SH - 0.03; });
+  RAG_MAXL[4] = 0.13 + 0.5;
+  RAG_DONE = 0; RAG_HITS.length = 0; RAG_LAST.fill(-9);
+}
+function ragdollStep(k) {
+  const h = STEP, o0 = k * RAG_N * 3, o1 = o0 + RAG_N * 3, t = RAG_T0 + k * h;
+  const FR = RAG_FR, VV = RAG_V;
+  for (let i = 0; i < RAG_N; i++) {
+    const j0 = o0 + i * 3, j1 = o1 + i * 3;
+    FR[j1] = FR[j0] + VV[j0] * h * 0.997; FR[j1 + 1] = FR[j0 + 1] + (VV[j0 + 1] - GRAV * h) * h * 0.997; FR[j1 + 2] = FR[j0 + 2] + VV[j0 + 2] * h * 0.997;
+  }
+  const contact = RAG_CT; contact.fill(0);
+  for (let it = 0; it < 8; it++) {
+    for (let l = 0; l < RAG_LINKS.length; l++) {
+      const a = o1 + RAG_LINKS[l][0] * 3, b = o1 + RAG_LINKS[l][1] * 3;
+      const dx = FR[b] - FR[a], dy = FR[b + 1] - FR[a + 1], dz = FR[b + 2] - FR[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, diff = (d - RAG_REST[l]) / d;
+      const wa = 1 / RAG_MASS[RAG_LINKS[l][0]], wb = 1 / RAG_MASS[RAG_LINKS[l][1]], s = diff / (wa + wb);
+      FR[a] += dx * s * wa; FR[a + 1] += dy * s * wa; FR[a + 2] += dz * s * wa;
+      FR[b] -= dx * s * wb; FR[b + 1] -= dy * s * wb; FR[b + 2] -= dz * s * wb;
+    }
+    for (let l = 0; l < RAG_MAX.length; l++) {
+      const ia = RAG_MAX[l][0], ib = RAG_MAX[l][1], a = o1 + ia * 3, b = o1 + ib * 3;
+      const dx = FR[b] - FR[a], dy = FR[b + 1] - FR[a + 1], dz = FR[b + 2] - FR[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > RAG_MAXL[l]) {
+        const s = (d - RAG_MAXL[l]) / d / (1 / RAG_MASS[ia] + 1 / RAG_MASS[ib]), wa = 1 / RAG_MASS[ia], wb = 1 / RAG_MASS[ib];
+        FR[a] += dx * s * wa; FR[a + 1] += dy * s * wa; FR[a + 2] += dz * s * wa;
+        FR[b] -= dx * s * wb; FR[b + 1] -= dy * s * wb; FR[b + 2] -= dz * s * wb;
+      }
+    }
+    for (let i = 0; i < RAG_N; i++) {
+      const j = o1 + i * 3, gy = terrainH(FR[j], FR[j + 2]) + RAG_RAD[i];
+      if (FR[j + 1] < gy) { FR[j + 1] = gy; contact[i] = 1; }
+    }
+  }
+  for (let i = 0; i < RAG_N; i++) {
+    const j0 = o0 + i * 3, j = o1 + i * 3;
+    let vx = (FR[j] - FR[j0]) / h, vy = (FR[j + 1] - FR[j0 + 1]) / h, vz = (FR[j + 2] - FR[j0 + 2]) / h;
+    if (contact[i]) {
+      if (VV[j0 + 1] < -1.6 && t - (RAG_LAST[i] || -9) > 0.09) { RAG_LAST[i] = t; RAG_HITS.push([t, i, Math.min(1, -VV[j0 + 1] / 12)]); }
+      vx *= 0.62; vz *= 0.62; vy = vy < 0 ? -vy * 0.1 : vy;
+    }
+    VV[j] = vx; VV[j + 1] = vy; VV[j + 2] = vz;
+  }
+}
+const RAG_CT = new Uint8Array(RAG_N), RAG_LAST = new Float64Array(RAG_N);
+function ragdollEnsure(k) { while (RAG_DONE < k && RAG_DONE < RAG_STEPS) { ragdollStep(RAG_DONE); RAG_DONE++; } }
+function ragdollJoints(t, J) {
+  const f = clamp((t - RAG_T0) / STEP, 0, RAG_STEPS - 1), k = Math.floor(f), u = f - k;
+  ragdollEnsure(k + 1);
+  const o = (k * RAG_N) * 3, o2 = o + RAG_N * 3;
+  for (let i = 0; i < RAG_N; i++) J[i].set(lerp(RAG_FR[o + i * 3], RAG_FR[o2 + i * 3], u), lerp(RAG_FR[o + i * 3 + 1], RAG_FR[o2 + i * 3 + 1], u), lerp(RAG_FR[o + i * 3 + 2], RAG_FR[o2 + i * 3 + 2], u));
+  return J;
+}
+function hunterJoints(t, J) {
+  if (t >= RAG_T0 && t < 21.5) return ragdollJoints(t, J);
+  if (t >= 21.5 && t < 22.5) {                                 // smooth ragdoll -> get-up blend
+    const u = smooth(t - 21.5);
+    ragdollJoints(21.5, JT1); buildJoints(hunterPath(t, HO), JT2);
+    for (let i = 0; i < RAG_N; i++) J[i].lerpVectors(JT1[i], JT2[i], u);
+    return J;
+  }
+  return solvePose(t, J);
+}
+function launcherAt(t, out) { hunterJoints(t, JT0); return out.copy(JT0[7]).addScaledVector(_d1.subVectors(JT0[7], JT0[5]).normalize(), 0.06); }
+// chest position only (cheap; used by the Titan's head, the camera and the HUD)
+function hunterChestAt(t, out) {
+  if (t >= RAG_T0 && t < 22.5) {
+    if (t < 21.5) return ragdollJoints(t, JT0), out.copy(JT0[1]);
+    const u = smooth(t - 21.5); ragdollJoints(21.5, JT1); pathCore(t, HO); out.copy(JT1[1]).lerp(HO.C, u); return out;
+  }
+  pathCore(t, HO); return out.copy(HO.C);
+}
+
+/* =========================================================================
+   3. Boulders (non-overlapping, seeded), weak-point seats/shields, arcs, collapse
+   ========================================================================= */
+const N_PER_BONE = [7, 10, 12, 7, 7, 6, 8, 9, 9, 6, 7, 6, 8, 9, 9, 6];         // 126 boulders, 6..12 per bone
+const R_RANGE = [[0.9, 1.6], [0.9, 1.7], [1.2, 1.9], [0.8, 1.5], [0.7, 1.5], [0.6, 1.2], [0.8, 1.5], [1.2, 2.0], [0.7, 1.3], [0.7, 1.2],
+  [0.7, 1.5], [0.6, 1.2], [0.8, 1.5], [1.2, 2.0], [0.7, 1.3], [0.7, 1.2]];
+const BOULDERS = [], ARCS = [], IMPACTS = [], RINGS = [], BONE_CRAWL = new Float64Array(NB);
+const TPR = makeTitanPose();
+
+function boulderLocal(b, t, out) {                 // bone-local position with slow seeded drift (+ parting shields)
+  out.set(b.lx + b.da[0] * Math.sin(t * b.df[0] + b.dp[0]), b.ly + b.da[1] * Math.sin(t * b.df[1] + b.dp[1]) / b.len, b.lz + b.da[2] * Math.sin(t * b.df[2] + b.dp[2]));
+  if (b.part) { const k = smooth((t - 25.0) / 0.7); if (k > 0) out.addScaledVector(b.part, k); }
+  return out;
+}
+function boulderBallistic(b, tau, out) {           // closed-form: free fall, at most one bounce, then rest
+  const r = b.rel;
+  if (tau < r.tau1) return out.copy(r.p0).addScaledVector(r.v0, tau).addScaledVector(UP, -0.5 * GRAV * tau * tau);
+  if (tau < r.tau2) { const u = tau - r.tau1; return out.copy(r.pi).addScaledVector(r.v1, u).addScaledVector(UP, -0.5 * GRAV * u * u); }
+  return out.copy(r.rest);
+}
+function boulderPos(i, t, out) {
+  const b = BOULDERS[i];
+  if (b.rel && t >= b.rel.mRel) return boulderBallistic(b, t - b.rel.mRel, out);
+  boulderLocal(b, t, _w2);
+  return localToWorld(titanBody(t, TPT).bone[b.bone], _w2.x, _w2.y, _w2.z, out);
+}
+function boulderAngle(b, t) {
+  let a = b.ph + b.spin * t;
+  if (b.rel && t >= b.rel.mRel) a = b.ph + b.spin * b.rel.mRel + 3 * b.spin * Math.min(t - b.rel.mRel, b.rel.tau2);
+  return a;
+}
+function wpPos(i, t, out) {
+  const w = WP[i];
+  if (w.host < 0) { titanBody(t, TPT); return localToWorld(TPT.bone[w.bone], w.local.x, w.local.y, w.local.z, out); }
+  return out.copy(boulderPos(w.host, t, _w1)).add(w.off);
+}
+// per-bone lightning charge (simTime): 1 normal, 1.6 attacking, 0.4 staggered, 0 as bones fail, brief crawl after landing
+const CHARGE_TR = [[0, 1], [6.0, 1], [6.25, 1.6], [7.5, 1.6], [7.8, 1], [12.0, 1], [12.15, 0.4], [16.0, 0.4], [16.3, 1], [17.0, 1], [17.25, 1.6], [19.3, 1.6], [19.6, 1]];
+function boneCharge(b, simT) {
+  const rel = RELEASE_T[b];
+  if (simT < rel) return tr(simT, CHARGE_TR);
+  if (simT < rel + 0.3) return 1 - smooth((simT - rel) / 0.3);
+  const tw = motionTime(simT);
+  return tw > BONE_CRAWL[b] ? 0.22 * (1 - clamp((tw - BONE_CRAWL[b]) / 3.2, 0, 1)) : 0;
+}
+
+function buildExclusions() {
+  const ex = [], tt = [5.0, 12.0, 27.0];
+  for (let i = 0; i < 3; i++) ex.push({ t: tt[i], p: wpPos(i, tt[i], new V3()), r: 1.9, wp: i });
+  const st = [[5.0, 0], [12.0, 1], [27.0, 2], [29.5, 2]];
+  for (const s of st) {                                   // the blade's line from the hunter's chest to the core
+    const C = hunterChestAt(s[0], new V3()), W = wpPos(s[1], s[0], new V3());
+    for (let k = 1; k <= 3; k++) ex.push({ t: s[0], p: C.clone().lerp(W, k / 4), r: 0.95, wp: s[1] });
+  }
+  const ranges = [[3.6, 5.6, 0.1], [6.5, 7.3, 0.1], [9.3, 10.5, 0.2], [10.5, 12.45, 0.1], [23.9, 31.2, 0.12]];
+  for (const rg of ranges) for (let t = rg[0]; t <= rg[1] + 1e-6; t += rg[2]) ex.push({ t, p: hunterChestAt(t, new V3()).addScaledVector(UP, -0.4), r: 1.3 });
+  for (const e of ex) {                                  // cache every bone frame at each exclusion time (placement hot loop)
+    titanBody(e.t, TPT); e.fr = TPT.bone.map(frameOf);
+  }
+  return ex;
+}
+const frameOf = (B) => ({ ax: B.a.x, ay: B.a.y, az: B.a.z, xx: B.x.x, xy: B.x.y, xz: B.x.z, yx: B.y.x, yy: B.y.y, yz: B.y.z, zx: B.z.x, zy: B.z.y, zz: B.z.z, len: B.len });
+const POSE_SAMPLES = [16.5, 0.6, 2.5, 4.0, 5.0, 7.5, 9.5, 10.8, 12.0, 12.3, 13.0, 13.8, 15.5, 18.6, 19.0, 26.0, 29.5];
+const LY0 = [0.2, 0, 0, 0.3, -0.02, -0.02, -0.02, -0.02, -0.02, -0.05, -0.02, -0.02, -0.02, -0.02, -0.02, -0.05];   // pelvis above the hips, skull above the neck
+const PSP = makeTitanPose();
+function psFrames() { return POSE_SAMPLES.map((tt) => { titanPose(tt, PSP); return PSP.bone.map(frameOf); }); }   // full poses incl. the aimed head
+
+function initBoulders() {
+  const rs = stream('boulders');
+  BOULDERS.length = 0;
+  const R0 = titanBody(16.5, TPR);
+  let PS_FR = null;                                      // key poses of the fight (frames filled after the hunter geometry exists)
+  const fillWs = (b) => {
+    PS_FR.forEach((fr, si) => { const F = fr[b.bone]; b.ws[si * 3] = F.ax + F.xx * b.lx + F.yx * b.ly * F.len + F.zx * b.lz; b.ws[si * 3 + 1] = F.ay + F.xy * b.lx + F.yy * b.ly * F.len + F.zy * b.lz; b.ws[si * 3 + 2] = F.az + F.xz * b.lx + F.yz * b.ly * F.len + F.zz * b.lz; });
+  };
+  const WREF = [];                                        // world positions in the reference pose
+  const pushBoulder = (bone, lx, ly, lz, r, fl) => {
+    const i = BOULDERS.length, len = R0.bone[bone].len;
+    const da = [0.04 + 0.05 * rs(), 0.04 + 0.05 * rs(), 0.04 + 0.05 * rs()], df = [0.25 + 0.45 * rs(), 0.25 + 0.45 * rs(), 0.25 + 0.45 * rs()], dp = [rs() * TAU, rs() * TAU, rs() * TAU];
+    const ax = new V3(rs() * 2 - 1, rs() * 2 - 1, rs() * 2 - 1).normalize();
+    const b = { bone, lx, ly, lz, r, len, da, df, dp, ax, ws: null, spin: (0.12 + 0.3 * rs()) * (rs() < 0.5 ? -1 : 1), ph: rs() * TAU, var: (rs() * 4) | 0,
+      part: fl && fl.part ? fl.part : null, shield: !!(fl && fl.shield), host: fl && fl.host !== undefined ? fl.host : -1, rel: null };
+    BOULDERS.push(b);
+    WREF.push(localToWorld(R0.bone[bone], lx, ly, lz, new V3()));
+    return i;
+  };
+  // seats: each weak point rests on the outer face of its host boulder
+  const seatR = [1.1, 1.2, 1.3], seatT = [5.0, 12.0, 27.0];
+  WP[2].local.set(0, 0.5, -3.9);
+  for (let i = 0; i < 3; i++) {
+    const w = WP[i], rl = Math.hypot(w.local.x, w.local.z) || 1, k = (seatR[i] + 0.15) / rl;
+    const hi = pushBoulder(w.bone, w.local.x * (1 - k), w.local.y, w.local.z * (1 - k), seatR[i], { host: i });
+    w.host = hi;
+    w.off.copy(wpPosBone(w, seatT[i])).sub(boulderPos(hi, seatT[i], new V3()));
+  }
+  // shields in front of W3 (part at simTime 25.0 to expose it)
+  const ring = [[45, 1.0], [135, 1.0], [225, 1.0], [315, 1.0]];
+  for (const rg of ring) {
+    const a = rg[0] * DEG, cx = Math.cos(a) * 1.9, cy = Math.sin(a) * 1.9;
+    pushBoulder(B_CHEST, cx, 0.5 + cy / 6, -4.2, rg[1], { shield: true, part: new V3(cx * 1.37, cy * 1.37 / 6, 0) });
+  }
+  pushBoulder(B_CHEST, 0, 0.5, -6.2, 1.1, { shield: true, part: new V3(0, -3.4 / 6, -1.6) });
+  // the boulder tether 3 is pinned to
+  PIN[2].bIdx = pushBoulder(B_CHEST, -1.9, 0.06, -2.2, 1.0, {});
+  initTether3();                                          // the hunter's tether-3 path hangs off this anchor boulder
+  PS_FR = psFrames(); BOULDERS.forEach((b) => { b.ws = new Float64Array(PS_FR.length * 3); fillWs(b); });
+  const excl = buildExclusions();
+  const perBone = N_PER_BONE.slice();
+  BOULDERS.forEach((b) => { perBone[b.bone]--; });
+
+  for (let b = 0; b < NB; b++) {
+    const cr = CORE_R[b], len = R0.bone[b].len, B = R0.bone[b];
+    for (let j = 0; j < perBone[b]; j++) {
+      let r = lerp(R_RANGE[b][0], R_RANGE[b][1], rs()), best = null, bestScore = -1;
+      const bax = B.a.x, bay = B.a.y, baz = B.a.z, bxx = B.x.x, bxy = B.x.y, bxz = B.x.z, byx = B.y.x, byy = B.y.y, byz = B.y.z, bzx = B.z.x, bzy = B.z.y, bzz = B.z.z;
+      for (let att = 0; att < 640; att++) {
+        const ly = LY0[b] + rs() * (1.1 - LY0[b]), ang = rs() * TAU, rr = cr + 0.25 * r + 0.1 + 0.7 * rs() * rs();
+        const lx = Math.cos(ang) * rr, lz = Math.sin(ang) * rr;
+        const wx = bax + bxx * lx + byx * ly * len + bzx * lz, wy = bay + bxy * lx + byy * ly * len + bzy * lz, wz = baz + bxz * lx + byz * ly * len + bzz * lz;
+        let score = 1e9;
+        for (let e = 0; e < BOULDERS.length && score > 0; e++) {
+          const o = BOULDERS[e], need = (r + o.r) * (o.bone === b ? 1.14 : 1.08);
+          const d = o.bone === b ? Math.hypot(lx - o.lx, (ly - o.ly) * len, lz - o.lz) : Math.hypot(wx - WREF[e].x, wy - WREF[e].y, wz - WREF[e].z);
+          score = Math.min(score, (d - need) / need + 1);
+        }
+        for (let e = 0; e < excl.length && score > 0; e++) {
+          const ex = excl[e];
+          if (ex.wp === 2) continue;                      // W3 is hidden on purpose
+          const F = ex.fr[b];
+          const dx = F.ax + F.xx * lx + F.yx * ly * F.len + F.zx * lz - ex.p.x, dy = F.ay + F.xy * lx + F.yy * ly * F.len + F.zy * lz - ex.p.y, dz = F.az + F.xz * lx + F.yz * ly * F.len + F.zz * lz - ex.p.z;
+          const need = ex.r + r;
+          score = Math.min(score, (Math.hypot(dx, dy, dz) - need) / need + 1);
+        }
+        if (b !== B_FTL && b !== B_FTR) score = Math.min(score, (wy - r - terrainH(wx, wz)) * 2 + 1);
+        for (let si = 0; si < PS_FR.length && score > 0.3; si++) {     // and keep their distance through the fight's extreme poses
+          const F = PS_FR[si][b];
+          const sx = F.ax + F.xx * lx + F.yx * ly * F.len + F.zx * lz, sy = F.ay + F.xy * lx + F.yy * ly * F.len + F.zy * lz, sz = F.az + F.xz * lx + F.yz * ly * F.len + F.zz * lz;
+          for (let e = 0; e < BOULDERS.length && score > 0.3; e++) {
+            const o = BOULDERS[e], need = (r + o.r) * 1.0, ws = o.ws;
+            score = Math.min(score, (Math.hypot(sx - ws[si * 3], sy - ws[si * 3 + 1], sz - ws[si * 3 + 2]) - need) / need + 1);
+          }
+        }
+        if (score > bestScore) { bestScore = score; best = [lx, ly, lz, r]; }
+        if (score >= 1) break;
+        r = Math.max(0.5, lerp(R_RANGE[b][0], R_RANGE[b][1], rs()) * (att >= 120 ? 0.88 : 1) * (att >= 300 ? 0.88 : 1) * (att >= 480 ? 0.88 : 1));   // shrink if crowded out (>= 1 m across)
+      }
+      if (!best) best = [0, 0.5, cr + 0.6, Math.max(0.5, r * 0.6)];
+      BOULDERS[pushBoulder(b, best[0], best[1], best[2], best[3], {})].fit = bestScore;
+      const nb = BOULDERS[BOULDERS.length - 1]; nb.ws = new Float64Array(PS_FR.length * 3); fillWs(nb);
+    }
+  }
+}
+function wpPosBone(w, t) { titanBody(t, TPT); return localToWorld(TPT.bone[w.bone], w.local.x, w.local.y, w.local.z, new V3()); }
+
+function initArcs() {
+  const rs = stream('arcs');
+  ARCS.length = 0;
+  const R0 = titanBody(16.5, TPR);
+  const W = BOULDERS.map((b) => localToWorld(R0.bone[b.bone], b.lx, b.ly, b.lz, new V3()));
+  const byBone = Array.from({ length: NB }, () => []);
+  BOULDERS.forEach((b, i) => byBone[b.bone].push(i));
+  const seen = new Set(), A = [], B = [];
+  for (let b = 0; b < NB; b++) {
+    for (const i of byBone[b]) {
+      const others = byBone[b].filter((j) => j !== i).sort((j, k) => W[i].distanceToSquared(W[j]) - W[i].distanceToSquared(W[k]));
+      for (let n = 0; n < 2 && n < others.length; n++) {   // arcs between neighbouring boulders
+        const j = others[n], key = Math.min(i, j) * 1000 + Math.max(i, j);
+        if (seen.has(key) || W[i].distanceTo(W[j]) > 4.5 + 1.5 * n || rs() > 0.85 - 0.2 * n) continue;
+        seen.add(key); (n === 0 ? A : B).push({ kind: 0, a: Math.min(i, j), b: Math.max(i, j), bone: b, tier: n });
+      }
+    }
+    const r = CORE_R[b] * 1.08 + 0.06, p1 = rs() * TAU, p2 = rs() * TAU;   // one arc running along each bone
+    A.push({ kind: 1, bone: b, tier: 0, la: new V3(Math.cos(p1) * r, 0.04, Math.sin(p1) * r), lb: new V3(Math.cos(p2) * r, 0.96, Math.sin(p2) * r) });
+  }
+  const parent = { [B_UAL]: B_CHEST, [B_FAR]: B_UAR, [B_UAR]: B_CHEST, [B_FAL]: B_UAL, [B_FIL]: B_FAL, [B_FIR]: B_FAR, [B_THL]: B_PELVIS, [B_THR]: B_PELVIS, [B_SHL]: B_THL, [B_SHR]: B_THR, [B_FTL]: B_SHL, [B_FTR]: B_SHR };
+  for (const cb of Object.keys(parent)) {                    // arcs across each joint
+    const c = +cb, p = parent[c], s0 = R0.bone[c].a;
+    const near = (list) => list.reduce((m, i) => (W[i].distanceToSquared(s0) < W[m].distanceToSquared(s0) ? i : m), list[0]);
+    A.push({ kind: 2, a: near(byBone[c]), b: near(byBone[p]), bone: c, tier: 0 });
+  }
+  ARCS.push(...A, ...B);
+}
+
+function fallSolve(p0, v0, r) {
+  let tau1 = 0, x = p0.x, z = p0.z;
+  for (let k = 0; k < 4; k++) {
+    const h = p0.y - (terrainH(x, z) + 0.55 * r);
+    tau1 = h > 0 ? (v0.y + Math.sqrt(Math.max(v0.y * v0.y + 2 * GRAV * h, 0))) / GRAV : 0;
+    x = p0.x + v0.x * tau1; z = p0.z + v0.z * tau1;
+  }
+  const pi = new V3(p0.x + v0.x * tau1, 0, p0.z + v0.z * tau1); pi.y = terrainH(pi.x, pi.z) + 0.55 * r;
+  const vy1 = v0.y - GRAV * tau1, v1 = new V3(v0.x * 0.5, vy1 < -2.2 ? -vy1 * 0.32 : 0, v0.z * 0.5);
+  const tau2 = v1.y > 0 ? tau1 + 2 * v1.y / GRAV : tau1;
+  const rest = new V3(pi.x + v1.x * (tau2 - tau1), 0, pi.z + v1.z * (tau2 - tau1)); rest.y = terrainH(rest.x, rest.z) + 0.55 * r;
+  return { tau1, tau2, pi, v1, rest };
+}
+function initCollapse() {
+  const rs = stream('collapse');
+  IMPACTS.length = 0; BONE_CRAWL.fill(0);
+  const safe = [[K.landC.x, K.landC.z], [K.rollEndC.x, K.rollEndC.z], [K.finalC.x, K.finalC.z]];
+  for (let i = 0; i < BOULDERS.length; i++) {
+    const b = BOULDERS[i], mRel = motionTime(RELEASE_T[b.bone]);
+    boulderPos(i, mRel, _w1); const p0 = _w1.clone();
+    boulderPos(i, mRel - 0.02, _s1); boulderPos(i, mRel + 0.02, _s2);
+    const v0 = _a.subVectors(_s2, _s1).multiplyScalar(25).clone();
+    const B = titanBody(mRel, TPT).bone[b.bone];
+    worldToLocal(B, p0, _b);
+    _c.set(B.x.x * _b.x + B.z.x * _b.z, B.x.y * _b.x + B.z.y * _b.z, B.x.z * _b.x + B.z.z * _b.z);
+    if (_c.lengthSq() < 1e-4) _c.set(rs() - 0.5, 0, rs() - 0.5);
+    _c.normalize();
+    _d.set(rs() * 2 - 1, rs() * 2 - 1, rs() * 2 - 1).normalize();
+    const sp = 1.0 + 3.4 * rs();
+    v0.addScaledVector(_c, sp * 0.6).addScaledVector(_d, sp * 0.45); v0.y += 0.4 + 0.8 * rs();
+    let f = fallSolve(p0, v0, b.r);
+    if (safe.some((s) => Math.hypot(f.rest.x - s[0], f.rest.z - s[1]) < 4.2)) { v0.x *= -1.3; v0.z *= -1.3; f = fallSolve(p0, v0, b.r); }
+    b.rel = Object.assign({ mRel, p0, v0 }, f);
+    IMPACTS.push({ t: simTimeOf(mRel + f.tau1), mt: mRel + f.tau1, p: f.pi.clone(), m: b.r * b.r * b.r, b: i });
+    BONE_CRAWL[b.bone] = Math.max(BONE_CRAWL[b.bone], mRel + f.tau2 + 0.6);
+  }
+}
+
+function initRings() {                                      // grass shockwave rings (world time)
+  RINGS.length = 0;
+  for (const ff of FOOTFALLS) { titanBody(ff[0], TPT); RINGS.push({ x: TPT.ankle[ff[1]].x, z: TPT.ankle[ff[1]].z, t0: motionTime(ff[0]), s: 1.0, maxR: 0 }); }
+  RINGS.push({ x: SLAM_S.x, z: SLAM_S.z, t0: motionTime(7.5), s: 2.2, maxR: 0 });
+  titanBody(13.0, TPT); RINGS.push({ x: TPT.knee[0].x, z: TPT.knee[0].z, t0: motionTime(13.0), s: 1.5, maxR: 0 });
+  for (let t = 18.55; t < 19.26; t += 0.078) { titanBody(t, TPT); RINGS.push({ x: TPT.fist[0].x, z: TPT.fist[0].z, t0: t, s: 1.2, maxR: 5.5 }); }
+  RINGS.push({ x: K.land2c.x, z: K.land2c.z, t0: 13.5, s: 0.3, maxR: 3 });
+  RINGS.push({ x: K.landC.x, z: K.landC.z, t0: 31.3, s: 0.3, maxR: 3 });
+  const first = {};
+  for (const im of IMPACTS) { const bb = BOULDERS[im.b].bone; if (!first[bb] || im.mt < first[bb].mt) first[bb] = im; }
+  for (const bb of Object.keys(first)) { const im = first[bb]; RINGS.push({ x: im.p.x, z: im.p.z, t0: im.mt, s: 0.5, maxR: 16 }); }
+}
+
+/* ---- staged initialisation (order matters: poses -> hunter 1 -> boulders -> ragdoll -> hunter 2 -> collapse) ---- */
+function initHunter1() {
+  const T = TPT;
+  SLAM_S.y = terrainH(SLAM_S.x, SLAM_S.z) + 0.2;
+  titanBody(10.5, T); _a.copy(SLAM_S).sub(T.sh[1]);            // slam: the fist lands at the hunter's 6.5 mark
+  D_S = _a.length();
+  const thS = Math.atan2(_a.z, _a.x) / DEG, epS = Math.asin(clamp(_a.y / D_S, -1, 1)) / DEG;
+  D_OVER.set(Math.cos(76 * DEG) * Math.cos(195 * DEG), Math.sin(76 * DEG), Math.cos(76 * DEG) * Math.sin(195 * DEG));
+  ARM_R_TH = [[10.5, thS], [12.0, -160, E.sm], [12.4, -150], [12.8, -120], [13.0, -125], [15.0, -125], [16.0, -110]];
+  ARM_R_EP = [[10.5, epS], [12.0, 10, E.sm], [12.4, 22], [12.8, 45], [13.0, 42], [13.3, -62], [15.0, -62], [16.0, -80]];
+  ARM_R_D = [[10.5, D_S], [12.0, 9.0, E.sm], [12.4, 11.5], [12.8, 16], [13.0, 16.5], [13.3, 18.6], [15.0, 18.6], [16.0, 17.6]];
+  // swing 1: pin on the left shin facing the incoming hunter
+  titanBody(3.3, T); const BS = T.bone[B_SHL];
+  const d0x = Math.cos(TH0_1), d0z = Math.sin(TH0_1);
+  const lx = d0x * BS.x.x + d0z * BS.x.z, lz = d0x * BS.z.x + d0z * BS.z.z, ll = Math.hypot(lx, lz) || 1;
+  PIN[0].x = RC_SHIN * lx / ll; PIN[0].z = RC_SHIN * lz / ll;
+  anchorAt(PIN[0], 3.3, _b);
+  K.q1.set(_b.x + 4.4 * d0x, 0, _b.z + 4.4 * d0z);
+  K.y0 = terrainH(K.q1.x, K.q1.z) + H_CHEST; K.q1.y = K.y0;
+  K.L1 = _c.copy(K.q1).sub(_b).length();
+  titanBody(5.0, T); K.yS = T.knee[0].y - 1.5;
+  anchorAt(PIN[0], 5.0, _b);
+  const rho = rhoSolve(SWEEP1, K.yS - _b.y, K.L1, RC_DESIGN), th1 = TH0_1 - SWEEP1;
+  K.strike1.set(_b.x + rho * Math.cos(th1), K.yS, _b.z + rho * Math.sin(th1));
+  _c.set(T.knee[0].x + 2.9 * Math.cos(th1), T.knee[0].y - 0.3, T.knee[0].z + 2.9 * Math.sin(th1));
+  worldToLocal(T.bone[B_SHL], _c, WP[0].local); WP[0].local.y = 0.02;
+  K.rec1.copy(K.strike1).add(_c.set(-1.3, -0.5, 0.9));
+  K.sC.set(SLAM_S.x, 0, SLAM_S.z); K.sC.y = terrainH(K.sC.x, K.sC.z) + 1.0;
+  K.diveCtl.lerpVectors(K.rec1, K.sC, 0.5); K.diveCtl.y += 3.5;
+  K.startC.y = terrainH(K.startC.x, K.startC.z) + H_CHEST;
+  K.runLen0 = K.q1.distanceTo(K.startC);
+  // W2 on the right shoulder, tether 2 on the planted right forearm (pin radial first: L2 is measured from it)
+  titanBody(9.3, T); const BF = T.bone[B_FAR];
+  const e0x = Math.cos(-100 * DEG), e0z = Math.sin(-100 * DEG);
+  const fx = e0x * BF.x.x + e0z * BF.x.z, fz = e0x * BF.z.x + e0z * BF.z.z, fl = Math.hypot(fx, fz) || 1;
+  PIN[1].x = RC_FARM * fx / fl; PIN[1].z = RC_FARM * fz / fl;
+  titanBody(12.0, T);
+  _c.copy(T.sh[1]).add(_d.set(0, 1.0, -2.4));
+  worldToLocal(T.bone[B_UAR], _c, WP[1].local); WP[1].local.y = 0.0;
+  K.strike2.copy(wpPosBone(WP[1], 12.0)).add(K.off2);
+  anchorAt(PIN[1], 12.0, _b); K.L2 = _d.copy(K.strike2).sub(_b).length(); K.d1.copy(K.strike2).sub(_b).normalize();
+  K.land2c.y = terrainH(K.land2c.x, K.land2c.z) + 0.95;
+  K.dive2g.set(0, -GRAV, 0);
+  anchorAt(PIN[1], 9.3, _b);
+  const gy = terrainH(_b.x, _b.z) + 1.0, dy = gy - _b.y, rho2 = Math.sqrt(Math.max(K.L2 * K.L2 - dy * dy, 1.5));
+  K.g2c.set(_b.x + rho2 * e0x, 0, _b.z + rho2 * e0z); K.g2c.y = terrainH(K.g2c.x, K.g2c.z) + 1.0;
+  anchorAt(PIN[1], 10.5, _c); K.L2a = _d.copy(K.g2c).sub(_c).length(); K.d0.copy(_d).normalize();
+  K.dodge.y = terrainH(K.dodge.x, K.dodge.z) + H_CHEST;
+  K.runLen1 = Math.hypot(K.dodge.x - K.sC.x, K.dodge.z - K.sC.z); K.runLen2 = Math.hypot(K.g2c.x - K.dodge.x, K.g2c.z - K.dodge.z);
+  // the sweep catches the hunter at the left fist's low point
+  titanBody(19.0, T);
+  K.hitc.set(T.fist[0].x, 0, T.fist[0].z); K.hitc.y = terrainH(K.hitc.x, K.hitc.z) + H_CHEST;
+  K.runLen3 = K.hitc.distanceTo(K.land2c);
+}
+function initHunter2() {                                   // where the ragdoll comes to rest -> the run-in for tether 3
+  ragdollJoints(21.5, JT1);
+  K.rest.set(JT1[2].x, 0, JT1[2].z); K.rest.y = terrainH(K.rest.x, K.rest.z);
+  _d1.subVectors(JT1[1], JT1[2]); _d2.subVectors(JT1[4], JT1[3]); _d3.crossVectors(_d1, _d2);
+  faceDir(K.restF, _d3.x, _d3.z); if (K.restF.x > 0) K.restF.negate();        // it fell away from the Titan
+  K.restC.set(K.rest.x - 0.12 * K.restF.x, 0, K.rest.z - 0.12 * K.restF.z); K.restC.y = terrainH(K.restC.x, K.restC.z) + H_CHEST;   // = the get-up's final stance
+}
+function initTether3() {                                   // runs once W2/W3 have host boulders
+  hunterChestAt(12.3999, K.dive2);                         // the dive starts exactly where the recoil ends
+  K.dive2v.copy(K.land2c).sub(K.dive2); K.dive2v.y += 0.5 * GRAV * 1.21; K.dive2v.multiplyScalar(1 / 1.1);
+  const dx = 16 - K.restC.x, dz = -K.restC.z, dl = Math.hypot(dx, dz) || 1;
+  K.g3c.set(K.restC.x + dx / dl * 18, 0, K.restC.z + dz / dl * 18); K.g3c.y = terrainH(K.g3c.x, K.g3c.z) + H_CHEST;
+  K.runLen4 = K.g3c.distanceTo(K.restC);
+  K.leapC.copy(K.g3c).add(_b.set(0.3, 0.95, 0));
+  anchorAt(PIN[2], 23.8, _a); K.L3 = K.leapC.distanceTo(_a); K.dA0.copy(K.leapC).sub(_a).normalize();
+  wpPos(2, 27.0, _c); K.strike3.copy(_c).add(_b.set(-2.0, -0.5, 1.0));
+  anchorAt(PIN[2], 27.0, _a); K.L3e = K.strike3.distanceTo(_a); K.dirS.copy(K.strike3).sub(_a).normalize();
+  rotY(K.dirS, 12 * DEG, K.dirRec); rotY(K.dirS, -12 * DEG, K.dirOvr);
+  K.dirW.set(Math.cos(15 * DEG) * Math.cos(120 * DEG), Math.sin(15 * DEG), Math.cos(15 * DEG) * Math.sin(120 * DEG));
+  K.dirDown.set(-0.15, -1, 0.05).normalize();
+  initLanding();
+}
+function initLanding() {                                   // the anchor boulder is already falling when the hunter touches down
+  anchorAt(PIN[2], 31.3, _a);
+  K.landC.set(_a.x - 1.2, 0, _a.z + 0.4); K.landC.y = terrainH(K.landC.x, K.landC.z) + 1.0;
+  K.dirLand.copy(K.landC).sub(_a).normalize(); K.L3end = K.landC.distanceTo(_a);
+  K.rollEndC.copy(K.landC).add(_b.set(-5.5, 0, 0.4)); K.rollEndC.y = terrainH(K.rollEndC.x, K.rollEndC.z) + H_CHEST;
+  K.finalC.y = terrainH(K.finalC.x, K.finalC.z) + H_CHEST; K.runLen5 = K.finalC.distanceTo(K.rollEndC);
+}
+function initSim() {
+  initHunter1(); ragdollInit(); initHunter2(); initBoulders(); initArcs(); initCollapse(); initLanding(); initRings();
+}
+
+/* =========================================================================
+   4. Tethers: Verlet rope chains (32 points), fixed 1/240 s steps from each
+      fire time, cached per step so backward scrubbing just re-reads them.
+   ========================================================================= */
+const ROPE_N = 32;
+const TETHERS = [
+  { fire: 3.0, attach: 3.3, strike: 5.0, release: 5.6, end: 6.4, pin: 0 },      // left shin
+  { fire: 9.0, attach: 9.3, strike: 12.0, release: 12.4, end: 13.2, pin: 1 },  // right forearm
+  { fire: 23.5, attach: 23.8, strike: 27.0, release: 31.3, end: 32.3, pin: 2 }, // chest (release = simTime 31.5 landing)
+];
+const _re = new V3(), _rf = new V3();
+function tetherLen(T, t) { return T.pin === 0 ? K.L1 : (T.pin === 1 ? K.L2 : tether3Len(t)); }
+function tetherEnds(T, t, outA, outB) {
+  launcherAt(t, outB);
+  if (t < T.attach) {                                  // the hook flies straight to its anchor (no bow: the line must stay taut)
+    const u = smooth((t - T.fire) / (T.attach - T.fire));
+    anchorAt(PIN[T.pin], t, _w1);
+    outA.lerpVectors(T.launch0, _w1, u);
+    return outA.distanceTo(outB) * 1.02;
+  }
+  anchorAt(PIN[T.pin], t, outA);
+  if (t >= T.release) return T.lastLen >= 0 ? T.lastLen : (T.lastLen = tetherLen(T, T.release));
+  if (T.pin !== 2 && t >= T.strike) return Math.max(tetherLen(T, t), outA.distanceTo(outB));   // takes up slack as the hunter recoils
+  return tetherLen(T, t);
+}
+function ropeInit() {
+  for (const T of TETHERS) {
+    T.steps = Math.ceil((T.end - T.fire) / STEP) + 2; T.frames = []; T.vel = []; T.stick = []; T.done = 0; T.lastLen = -1;
+    T.launch0 = new V3(); launcherAt(T.fire, T.launch0);
+    launcherAt(T.fire + 0.004, _w1);
+    _w2.subVectors(_w1, T.launch0).multiplyScalar(250);
+    const X = new Float32Array(ROPE_N * 3), V = new Float32Array(ROPE_N * 3);
+    for (let i = 0; i < ROPE_N; i++) { X[i * 3] = T.launch0.x; X[i * 3 + 1] = T.launch0.y; X[i * 3 + 2] = T.launch0.z; V[i * 3] = _w2.x; V[i * 3 + 1] = _w2.y; V[i * 3 + 2] = _w2.z; }
+    T.frames.push(X); T.vel.push(V); T.stick.push(new Float32Array(ROPE_N * 2).fill(1e9));
+  }
+}
+const ROPE_CT = new Uint8Array(ROPE_N);
+function capsuleContact(B, cr, x, y, z, out) {        // closest point on a bone capsule; returns squared distance
+  const abx = B.b.x - B.a.x, aby = B.b.y - B.a.y, abz = B.b.z - B.a.z;
+  let u = ((x - B.a.x) * abx + (y - B.a.y) * aby + (z - B.a.z) * abz) / (B.len * B.len);
+  u = u < 0 ? 0 : (u > 1 ? 1 : u);
+  out[0] = B.a.x + abx * u; out[1] = B.a.y + aby * u; out[2] = B.a.z + abz * u;
+  const qx = out[0] - x, qy = out[1] - y, qz = out[2] - z;
+  return qx * qx + qy * qy + qz * qz;
+}
+const ROPE_Q = new Float64Array(3);
+function ropeCollide(X, n, P) {                        // capsules around every Titan bone; marks contacts for friction
+  ROPE_CT.fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    const px = X[i * 3], py = X[i * 3 + 1], pz = X[i * 3 + 2];
+    for (let b = 0; b < NB; b++) {
+      const B = P.bone[b], cr = CORE_R[b] + 0.06;
+      const cx = (B.a.x + B.b.x) * 0.5, cy = (B.a.y + B.b.y) * 0.5, cz = (B.a.z + B.b.z) * 0.5, br = B.len * 0.5 + cr;
+      const ddx = px - cx, ddy = py - cy, ddz = pz - cz;
+      if (ddx * ddx + ddy * ddy + ddz * ddz > br * br) continue;
+      const d2 = capsuleContact(B, cr, px, py, pz, ROPE_Q);
+      if (d2 < cr * cr) {                               // collides with the capsule around the bone
+        const k = cr / (Math.sqrt(d2) || 1e-6);
+        X[i * 3] = ROPE_Q[0] + (px - ROPE_Q[0]) * k; X[i * 3 + 1] = ROPE_Q[1] + (py - ROPE_Q[1]) * k; X[i * 3 + 2] = ROPE_Q[2] + (pz - ROPE_Q[2]) * k;
+        ROPE_CT[i] = b + 1;
+      }
+    }
+  }
+}
+function ropeSurface(X, i, u, ph, B, cr) {        // a stuck point rides on the limb's surface at fixed (axial, angular) coordinates
+  const j = i * 3, c = Math.cos(ph) * cr, s = Math.sin(ph) * cr;
+  X[j] = B.a.x + B.y.x * u + B.x.x * c + B.z.x * s; X[j + 1] = B.a.y + B.y.y * u + B.x.y * c + B.z.y * s; X[j + 2] = B.a.z + B.y.z * u + B.x.z * c + B.z.z * s;
+}
+function ropeStep(ti, k) {
+  const T = TETHERS[ti], h = STEP, t1 = T.fire + (k + 1) * h, N = ROPE_N;
+  const X0 = T.frames[k], V0 = T.vel[k], Sk = T.stick[k];
+  let X1 = T.frames[k + 1], V1 = T.vel[k + 1], S1 = T.stick[k + 1];
+  if (!X1) { X1 = T.frames[k + 1] = new Float32Array(N * 3); V1 = T.vel[k + 1] = new Float32Array(N * 3); S1 = T.stick[k + 1] = new Float32Array(Sk); }
+  const held = t1 < T.release, iEnd = held ? N - 1 : N, last = (N - 1) * 3;
+  const len = tetherEnds(T, t1, _re, _rf);
+  if (!held && t1 - h < T.release) for (let c = 0; c < 3; c++) V0[last + c] = V0[last - 3 + c];   // the freed end keeps the rope's momentum
+  for (let i = 1; i < iEnd; i++) {                     // Verlet integrate the free points (gravity + wind toward +X)
+    const j = i * 3;
+    X1[j] = X0[j] + V0[j] * h; X1[j + 1] = X0[j + 1] + V0[j + 1] * h; X1[j + 2] = X0[j + 2] + V0[j + 2] * h;
+  }
+  const P = titanBody(t1, TPR), seg = len / (N - 1), ab = PIN[T.pin].bone, cr = CORE_R[ab] + 0.06, Ba = P.bone[ab];
+  const pins = () => {
+    X1[0] = _re.x; X1[1] = _re.y; X1[2] = _re.z;
+    if (held) { X1[last] = _rf.x; X1[last + 1] = _rf.y; X1[last + 2] = _rf.z; }
+    if (held) for (let i = 1; i < N - 1; i++) if (Sk[i * 2] < 1e8) ropeSurface(X1, i, Sk[i * 2], Sk[i * 2 + 1], Ba, cr);
+  };
+  for (let it = 0; it < 24; it++) {                     // alternate the sweep direction so a pull propagates the whole chain
+    const fwd = !(it & 1);
+    for (let n = 0; n < N - 1; n++) {
+      const i = fwd ? n : N - 2 - n;
+      const a = i * 3, b = a + 3, dx = X1[b] - X1[a], dy = X1[b + 1] - X1[a + 1], dz = X1[b + 2] - X1[a + 2];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, diff = (d - seg) / d;
+      const wa = i === 0 ? 0 : 1, wb = (i === N - 2 && held) ? 0 : 1, s = wa + wb;
+      X1[a] += dx * diff * wa / s; X1[a + 1] += dy * diff * wa / s; X1[a + 2] += dz * diff * wa / s;
+      X1[b] -= dx * diff * wb / s; X1[b + 1] -= dy * diff * wb / s; X1[b + 2] -= dz * diff * wb / s;
+    }
+    pins();
+    if ((it & 3) === 3) ropeCollide(X1, N, P);
+  }
+  pins();
+  ropeCollide(X1, N, P);
+  if (held) for (let i = 1; i < N - 1; i++) {           // magnetic adhesion: a point that touches the tethered limb sticks to its
+    if (Sk[i * 2] < 1e8 || ROPE_CT[i] !== ab + 1) continue;   // surface until the tether is released -> the wrap cannot slip off
+    const j = i * 3, ux = X1[j] - Ba.a.x, uy = X1[j + 1] - Ba.a.y, uz = X1[j + 2] - Ba.a.z, ua = ux * Ba.y.x + uy * Ba.y.y + uz * Ba.y.z;
+    const qx = ux - Ba.y.x * ua, qy = uy - Ba.y.y * ua, qz = uz - Ba.y.z * ua;
+    S1[i * 2] = ua; S1[i * 2 + 1] = Math.atan2(qx * Ba.z.x + qy * Ba.z.y + qz * Ba.z.z, qx * Ba.x.x + qy * Ba.x.y + qz * Ba.x.z);
+    ropeSurface(X1, i, ua, S1[i * 2 + 1], Ba, cr);
+  }
+  for (let i = 1; i < iEnd; i++) {
+    const j = i * 3, gy = terrainH(X1[j], X1[j + 2]) + 0.05, onGround = X1[j + 1] < gy;
+    if (onGround) X1[j + 1] = gy;
+    let vx = (X1[j] - X0[j]) / h, vy = (X1[j + 1] - X0[j + 1]) / h, vz = (X1[j + 2] - X0[j + 2]) / h;
+    vx *= 0.995; vy *= 0.995; vz *= 0.995;             // ~0.3 velocity retention per second in air
+    if (ROPE_CT[i]) { vx *= 0.7; vy *= 0.7; vz *= 0.7; }   // rubbing a bone
+    if (onGround) { vx = vx * 0.6 + 1.2 * h; vz *= 0.6; if (vy < 0) vy = -vy * 0.05; }   // ground friction, nudged along by the wind
+    V1[j] = vx + 3.5 * h; V1[j + 1] = vy - GRAV * h; V1[j + 2] = vz;
+  }
+}
+function ropeEnsure(ti, k) {
+  const T = TETHERS[ti];
+  while (T.done < k && T.done < T.steps - 1) { ropeStep(ti, T.done); T.done++; }
+}
+function ropeAt(ti, t, out) {
+  const T = TETHERS[ti];
+  if (t < T.fire || t >= T.end) return false;
+  const f = clamp((t - T.fire) / STEP, 0, T.steps - 1), k = Math.floor(f), u = f - k;
+  ropeEnsure(ti, k + 1);
+  const a = T.frames[k], b = T.frames[Math.min(k + 1, T.steps - 1)];
+  for (let j = 0; j < ROPE_N * 3; j++) out[j] = a[j] + (b[j] - a[j]) * u;
+  return true;
+}
+
+/* =========================================================================
+   5. State evaluation at a simTime (pure; everything above is closed form
+      or read from a step cache)
+   ========================================================================= */
+function makeState() {
+  return {
+    simTime: 0, mt: 0, titan: makeTitanPose(), J: mkJ(), U: new V3(0, 1, 0), F: new V3(-1, 0, 0), look: new V3(0, 0, -1),
+    bpos: new Float32Array(BOULDERS.length * 4), bquat: new Float32Array(BOULDERS.length * 4),
+    wp: [new V3(), new V3(), new V3()], wpExposed: [false, false, false], wpBroken: [false, false, false], wpFlash: [0, 0, 0], wpAmp: [1, 1, 1],
+    charge: new Float64Array(NB), rope: [new Float32Array(ROPE_N * 3), new Float32Array(ROPE_N * 3), new Float32Array(ROPE_N * 3)],
+    ropeActive: [false, false, false], ropeAlpha: [0, 0, 0], vH: 0, vel: new V3(), limbOmega: 0, avgCharge: 1, launcher: new V3(),
+    currentWp: -1, health: 2000, healthTrail: 2000, stagger: 0,
+  };
+}
+function healthAt(t) { return 2000 - (t >= 5.0 ? 400 : 0) - (t >= 12.0 ? 600 : 0) - (t >= 27.0 ? 500 : 0) - (t >= 29.5 ? 500 : 0); }
+function healthTrailAt(t) {              // paler trailing segment catches up over 0.6 s after each strike
+  const ev = [[5.0, 2000], [12.0, 1600], [27.0, 1000], [29.5, 500]];
+  let v = 2000;
+  for (const e of ev) { if (t >= e[0]) v = lerp(e[1], healthAt(e[0]), smooth((t - e[0]) / 0.6)); }
+  return Math.max(v, healthAt(t));
+}
+const STAGGER_TR = [[5.0, 0], [5.0, 50], [12.0, 50], [12.0, 100], [15.0, 100], [16.0, 0], [27.0, 0], [27.0, 50]];
+
+function hunterFrame(t, J, U, F) {        // body up / facing for the part transforms
+  if (t >= RAG_T0 && t < 22.5) {
+    U.subVectors(J[1], J[2]).normalize();
+    _w2.subVectors(J[4], J[3]).normalize(); F.crossVectors(U, _w2).normalize();
+  } else { U.copy(HO.U); F.copy(HO.F); }
+}
+function evaluate(simTime, S) {
+  const mt = motionTime(simTime), T = S.titan;
+  S.simTime = simTime; S.mt = mt;
+  titanPose(mt, T);
+  hunterJoints(mt, S.J); hunterFrame(mt, S.J, S.U, S.F);
+  if (mt >= RAG_T0 && mt < 22.5) S.look.set(0, 0.2, -1); else S.look.copy(HO.look);
+  S.launcher.copy(S.J[7]).addScaledVector(_w2.subVectors(S.J[7], S.J[5]).normalize(), 0.06);
+  // boulders: attached (drifting around their bone) or falling after their bone's release
+  const bp = S.bpos, bq = S.bquat;
+  for (let i = 0; i < BOULDERS.length; i++) {
+    const b = BOULDERS[i], i4 = i * 4;
+    if (b.rel && mt >= b.rel.mRel) boulderBallistic(b, mt - b.rel.mRel, _w1);
+    else boulderLocal(b, mt, _w2), localToWorld(T.bone[b.bone], _w2.x, _w2.y, _w2.z, _w1);
+    bp[i4] = _w1.x; bp[i4 + 1] = _w1.y; bp[i4 + 2] = _w1.z; bp[i4 + 3] = b.r;
+    _q4.setFromAxisAngle(b.ax, boulderAngle(b, mt));
+    bq[i4] = _q4.x; bq[i4 + 1] = _q4.y; bq[i4 + 2] = _q4.z; bq[i4 + 3] = _q4.w;
+  }
+  let sum = 0;
+  for (let b = 0; b < NB; b++) { S.charge[b] = boneCharge(b, simTime); sum += S.charge[b]; }
+  S.avgCharge = sum / NB;
+  for (let i = 0; i < 3; i++) {
+    const w = WP[i];
+    wpPos(i, mt, S.wp[i]);
+    S.wpExposed[i] = simTime >= w.exposedFrom;
+    S.wpBroken[i] = simTime >= w.brokenAt + 0.3;
+    let fl = 0;
+    for (const h of w.hits) if (simTime >= h) fl = Math.max(fl, 1 - (simTime - h) / 0.3);
+    S.wpFlash[i] = fl;
+    S.wpAmp[i] = simTime >= w.brokenAt ? (S.wpBroken[i] ? 0 : 0.35 + 2.6 * fl) : 1 + 0.25 * Math.sin(mt * 5.3 + i * 2.1) + 5 * fl;
+  }
+  S.currentWp = (simTime >= 3.0 && simTime < 5.6) ? 0 : (simTime >= 9.0 && simTime < 12.4) ? 1 : (simTime >= 23.5 && simTime < 31.5) ? 2 : -1;
+  for (let ti = 0; ti < 3; ti++) {
+    const Tt = TETHERS[ti];
+    S.ropeActive[ti] = ropeAt(ti, mt, S.rope[ti]);
+    if (!S.ropeActive[ti]) S.rope[ti].fill(0);        // off screen: canonical buffer, so the state never depends on the evaluation order
+    S.ropeAlpha[ti] = S.ropeActive[ti] ? 1 - smooth((mt - Tt.release) / (Tt.end - Tt.release - 0.1)) : 0;
+  }
+  hunterChestAt(mt + 0.005, _s1); hunterChestAt(mt - 0.005, _s2);
+  S.vel.subVectors(_s1, _s2).multiplyScalar(100); S.vH = Math.min(S.vel.length(), 90);
+  let om = 0;                                          // fastest limb angular speed (drives the stone-grinding rumble)
+  titanBody(mt + 0.008, TPR); for (let b = 0; b < NB; b++) om = Math.max(om, Math.acos(clamp(TPR.bone[b].y.dot(T.bone[b].y), -1, 1)) / 0.016);
+  S.limbOmega = om;
+  S.health = healthAt(simTime); S.healthTrail = healthTrailAt(simTime); S.stagger = tr(simTime, STAGGER_TR);
+  return S;
+}
+
+/* =========================================================================
+   6. Camera: pure function of simTime (shots, trauma shake, FOV kick, thirds)
+   ========================================================================= */
+const TRAUMA_CAM = new V3(), _m4 = new THREE.Matrix4(), _cr = new V3(), _cu = new V3(), _cf = new V3();
+const CAM = { pos: new V3(), tgt: new V3(), fov: 40, trauma: 0, shot: 0, dir: new V3(), hDir: new V3(), vh: 0 };
+function smoothHs(simTime, out) {                      // Hs = mean of H at simTime - k*0.05, k = 0..7 (clamped at 0)
+  out.set(0, 0, 0);
+  for (let k = 0; k < 8; k++) { hunterChestAt(motionTime(Math.max(0, simTime - k * 0.05)), _w1); out.add(_w1); }
+  return out.multiplyScalar(0.125);
+}
+const FOV_CAP = 110;
+const FR_P = [new V3(), new V3(), new V3()], FR_N = [0, 0, 0];
+// Keep the hunter and the Titan's chest (and the current weak point) inside the frame.  The camera
+// POSITION and base FOV stay exactly as scheduled; only the view axis is turned, by validated steps
+// (a step is accepted only if it does not push any key point further out), and the FOV is widened by
+// the least amount the geometry needs (portrait windows, moments when the hunter is grounded right
+// under the Titan).  When no field can hold everything the hunter wins.  In shots 2 and 5 the view is
+// then steered so the hunter sits toward the lower-left third while everything stays inside.
+function frameBoth(pos, tgt, n, aspect, fovDeg, thirds) {
+  const th0 = Math.tan(fovDeg * DEG / 2), thCap = Math.tan(FOV_CAP * DEG / 2), sx = 0.9 / (0.93 * aspect), tl = tgt.distanceTo(pos);
+  _m4.lookAt(pos, tgt, UP);
+  const e = _m4.elements;
+  _cr.set(e[0], e[1], e[2]); _cf.set(-e[8], -e[9], -e[10]);          // scheduled basis: right / forward
+  const axisOf = (ya, pi, out) => {                    // scheduled forward, pitched about the camera's right axis, then yawed about world up
+    _q4.setFromAxisAngle(_cr, pi); out.copy(_cf).applyQuaternion(_q4);
+    _q4.setFromAxisAngle(UP, ya); return out.applyQuaternion(_q4);
+  };
+  const needs = (dir) => {                             // per point: half-field it needs (in vertical units); 1e9 if behind
+    _w3.copy(pos).add(dir); _m4.lookAt(pos, _w3, UP);
+    const f = _m4.elements; let w = 0;
+    for (let i = 0; i < n; i++) {
+      _w1.subVectors(FR_P[i], pos);
+      const z = -(_w1.x * f[8] + _w1.y * f[9] + _w1.z * f[10]);
+      FR_N[i] = z < 0.3 ? 1e9 : Math.max(Math.abs(_w1.x * f[0] + _w1.y * f[1] + _w1.z * f[2]) / z * sx, Math.abs(_w1.x * f[4] + _w1.y * f[5] + _w1.z * f[6]) / z) / 0.9;
+      w = Math.max(w, FR_N[i]);
+    }
+    return w;
+  };
+  const W = (ya, pi) => { axisOf(ya, pi, _w2); return needs(_w2); };
+  let ya = 0, pi = 0, w = W(0, 0);
+  if (FR_N[0] > 1e8) {                                 // the hunter is behind the scheduled view: the hunter comes first
+    tgt.copy(pos).addScaledVector(_w1.subVectors(FR_P[0], pos).normalize(), tl);
+    return fovDeg;
+  }
+  if (w > thCap) {                                     // no field can hold everything: walk the axis until the hunter is inside
+    let step = 0.2;
+    for (let it = 0; it < 70 && FR_N[0] > thCap * 0.97 && step > 0.004; it++) {
+      let bx = 0, bp = 0, bw = FR_N[0], found = false;
+      const cand = [[step, 0], [-step, 0], [0, step], [0, -step]];
+      for (const d of cand) { W(ya + d[0], pi + d[1]); if (FR_N[0] < bw) { bw = FR_N[0]; bx = d[0]; bp = d[1]; found = true; } }
+      if (found) { ya += bx; pi += bp; w = W(ya, pi); } else step *= 0.5;
+    }
+  }
+  let th = clamp(w, th0, thCap);
+  if (thirds && FR_N[0] < 1e8) {                       // hunter toward the lower-left third: turn right, then tilt up, validated
+    for (let k = 0; k < 14; k++) { const w2 = W(ya - 0.03, pi); if (w2 > th || FR_N[0] >= 0.37 * th) break; ya -= 0.03; w = w2; }
+    for (let k = 0; k < 14; k++) { const w2 = W(ya, pi + 0.03); if (w2 > th || FR_N[0] >= 0.37 * th) break; pi += 0.03; w = w2; }
+    th = clamp(w, th0, thCap);
+  }
+  axisOf(ya, pi, _w2);
+  tgt.copy(pos).addScaledVector(_w2, tl);
+  return 2 * Math.atan(th) / DEG;
+}
+function cameraAt(simTime, aspect, S, cam) {
+  if (!cam.dir) { cam.dir = new V3(); cam.hDir = new V3(); cam.vh = 0; }
+  const Hs = smoothHs(simTime, _s3), TC = S.titan.chest, H = S.J[1];
+  let pos = cam.pos, tgt = cam.tgt, fov = 40, shot = 1;
+  if (simTime < 3) {                                           // 1 establishing
+    pos.set(-70, 6, 50); tgt.copy(Hs).add(TC).multiplyScalar(0.5); fov = 40;
+  } else if (simTime < 9) {                                    // 2 follow, first tether
+    faceDir(_b, Hs.x - TC.x, Hs.z - TC.z);
+    pos.copy(Hs).addScaledVector(_b, 9); pos.y += 3;
+    tgt.copy(Hs).lerp(TC, 0.35); fov = 55 + Math.min(12, 0.4 * S.vH); shot = 2;
+  } else if (simTime < 16) {                                   // 3 orbit
+    const g = S.titan.ground, ang = (200 + 6 * (simTime - 9)) * DEG;
+    pos.set(g.x + 55 * Math.cos(ang), 12, g.z + 55 * Math.sin(ang));
+    tgt.copy(TC).multiplyScalar(0.6).addScaledVector(Hs, 0.4); fov = 45; shot = 3;
+  } else if (simTime < 22.5) {                                 // 4 low wide, the sweep
+    pos.set(-14, 1.5, -46); tgt.copy(Hs).add(TC).multiplyScalar(0.5); fov = 42; shot = 4;
+  } else if (simTime < 29.5) {                                 // 5 close chase
+    smoothHs(simTime + 0.05, _s1); smoothHs(Math.max(0, simTime - 0.05), _s2);
+    _b.subVectors(_s1, _s2);
+    const sp = _b.length() / 0.1;                              // the hunter's direction of travel, m/s
+    _c.subVectors(S.wp[2], Hs).normalize();
+    faceDir(_e, _c.x, _c.z);                                   // nearly still: toward the look target (camera behind its back)
+    if (sp > 0.5) {
+      _b.multiplyScalar(1 / (_b.length() || 1e-6));
+      _b.lerp(_e, 1 - smooth((sp - 0.5) / 3.5)).normalize();   // 6 m behind the direction of travel ...
+      const d = _b.dot(_c);                                    // ... but never between the hunter and what it is looking at
+      if (d < 0) { _b.addScaledVector(_c, -d); if (_b.lengthSq() < 1e-4) _b.copy(_e); else _b.normalize(); }
+    } else _b.copy(_e);
+    pos.copy(Hs).addScaledVector(_b, -6); pos.y += 2;
+    pos.y = Math.max(pos.y, terrainH(pos.x, pos.z) + 0.8);     // and never under the grass
+    cam.dir.copy(_b); cam.hDir.copy(_e); cam.vh = sp;
+    tgt.copy(S.wp[2]); fov = 60 + Math.min(12, 0.4 * S.vH); shot = 5;
+  } else if (simTime < 36) {                                   // 6 wide, the collapse
+    pos.set(-74, 25, -60); tgt.set(16, 14, 0); fov = 38; shot = 6;
+  } else {                                                     // 7 aftermath pull-back
+    const u = simTime - 36;
+    pos.copy(H).add(_b.set(-8 - 2 * u, 2 + 0.5 * u, 6)); tgt.copy(H).add(_b.set(0, 1, 0)); fov = 35; shot = 7;
+  }
+  let n = 2;
+  FR_P[0].copy(H); FR_P[1].copy(TC);
+  if (shot !== 7) FR_P[0].copy(S.J[13]).lerp(S.J[14], 0.5);    // frame the hunter's feet, so the whole figure stays in shot
+  if (shot === 7) n = 1;                                       // close-up on the hunter
+  else if (shot === 2 && simTime < 5.0) { FR_P[1].copy(S.wp[0]); FR_P[2].copy(TC); n = 3; }
+  else if (shot === 5) { FR_P[1].copy(S.wp[2]); FR_P[2].copy(TC); n = 3; }
+  cam.fov = fov = frameBoth(pos, tgt, n, aspect, fov, shot === 2 || shot === 5);
+  // trauma shake: trauma^2 x smooth seeded noise (0.6 m, 2.5 deg at trauma 1)
+  const tr = traumaAt(simTime), s = tr * tr;
+  cam.trauma = tr; cam.shot = shot;
+  _m4.lookAt(pos, tgt, UP);
+  let e = _m4.elements; _cr.set(e[0], e[1], e[2]); _cu.set(e[4], e[5], e[6]); _cf.set(-e[8], -e[9], -e[10]);
+  if (s > 1e-5) {
+    const t = simTime;
+    pos.addScaledVector(_cr, (n1(t * 21, 101) - 0.5) * 1.2 * s).addScaledVector(_cu, (n1(t * 19, 102) - 0.5) * 1.2 * s).addScaledVector(_cf, (n1(t * 17, 103) - 0.5) * 1.2 * s);
+    _eu.set((n1(t * 23, 104) - 0.5) * 5 * DEG * s, (n1(t * 27, 105) - 0.5) * 5 * DEG * s, (n1(t * 25, 106) - 0.5) * 5 * DEG * s, 'XYZ');
+    _q3.setFromEuler(_eu); _q.setFromRotationMatrix(_m4); _q.multiply(_q3);
+  } else _q.setFromRotationMatrix(_m4);
+  return cam;
+}
+
+/* =========================================================================
+   7. Rendering: stage, sky, light, ground, grass, boulders, weak points, arcs, rain
+   ========================================================================= */
+let renderer = null, scene = null, camera = null, S = null;
+const R = {};                                              // rendering objects
+const WET = [];                                            // [material, baseRoughness] pairs that get wet
+const TEXR = stream('tex');                                // seeded procedural textures
+
+function dataTex(data, w, h, ch, srgb) {
+  const t = new THREE.DataTexture(data, w, h, ch === 4 ? THREE.RGBAFormat : THREE.RGBFormat, THREE.UnsignedByteType);
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.anisotropy = 4;
+  return t;
+}
+function canvasTex(w, h, draw, srgb) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;    // detached helper canvas, never appended
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function rockTextures() {                                  // dark wet basalt, cracks, veins of faint blue ore
+  const w = 256, n = w * w, col = new Uint8Array(n * 3), rgh = new Uint8Array(n * 4), em = new Uint8Array(n * 4);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, v = 0.075 + 0.09 * (n2(x * 0.035, y * 0.035, 71) * 0.6 + n2(x * 0.13, y * 0.13, 72) * 0.3 + TEXR() * 0.1);
+    col[i * 3] = 255 * v * 0.95; col[i * 3 + 1] = 255 * v; col[i * 3 + 2] = 255 * v * 1.14;
+    const r = 255 * (0.74 + 0.22 * TEXR()); rgh[i * 4] = rgh[i * 4 + 1] = rgh[i * 4 + 2] = r; rgh[i * 4 + 3] = 255;
+    em[i * 4 + 3] = 255;
+  }
+  for (let k = 0; k < 30; k++) {                           // veins: seeded random walks
+    let x = TEXR() * w, y = TEXR() * w, a = TEXR() * TAU;
+    const br = 0.3 + 0.7 * TEXR();
+    for (let s = 0; s < 80; s++) {
+      const f = Math.sin(s / 80 * PI), xi = x | 0, yi = y | 0;
+      if (xi >= 0 && yi >= 0 && xi < w && yi < w) {
+        const i = yi * w + xi;
+        em[i * 4] = 255 * 0.30 * br * f; em[i * 4 + 1] = 255 * 0.55 * br * f; em[i * 4 + 2] = 255 * br * f;
+        col[i * 3] *= 0.45; col[i * 3 + 1] *= 0.45; col[i * 3 + 2] *= 0.55;
+      }
+      a += (TEXR() - 0.5) * 1.3; x += Math.cos(a); y += Math.sin(a);
+    }
+  }
+  return { map: dataTex(col, w, w, 3, true), rough: dataTex(rgh, w, w, 4, false), emis: dataTex(em, w, w, 4, false) };
+}
+function groundTexture() {
+  const w = 256, n = w * w, col = new Uint8Array(n * 3);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, a = n2(x * 0.03, y * 0.03, 81), b = n2(x * 0.11 + 3, y * 0.11, 82), sp = TEXR();
+    const g = 0.17 + 0.13 * a + 0.08 * b + (sp > 0.985 ? 0.12 : 0);
+    col[i * 3] = 255 * (g * 0.50 + 0.03 * b); col[i * 3 + 1] = 255 * g; col[i * 3 + 2] = 255 * (g * 0.36 + 0.02 * a);
+  }
+  return dataTex(col, w, w, 3, true);
+}
+function makeRock(seed) {                                  // irregular faceted boulder, per-face planar UVs
+  const rs = mulberry32(seed), ico = new THREE.IcosahedronGeometry(1, 2), g = ico.index ? ico.toNonIndexed() : ico;
+  const p = g.attributes.position, sq = [0.8 + 0.4 * rs(), 0.7 + 0.4 * rs(), 0.8 + 0.4 * rs()];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const r = 1 + 0.62 * (n3(x * 1.7 + seed * 0.37, y * 1.7, z * 1.7, 91) - 0.5) * 2 + 0.2 * (n3(x * 4.6 + 7.7, y * 4.6, z * 4.6 + seed, 92) - 0.5) * 2;
+    p.setXYZ(i, x * r * sq[0], y * r * sq[1], z * r * sq[2]);
+  }
+  g.computeVertexNormals();
+  const uv = new Float32Array(p.count * 2), nrm = g.attributes.normal;
+  for (let f = 0; f < p.count; f += 3) {
+    const nx = Math.abs(nrm.getX(f)), ny = Math.abs(nrm.getY(f)), nz = Math.abs(nrm.getZ(f));
+    for (let k = 0; k < 3; k++) {                          // project along the dominant axis of the face
+      const x = p.getX(f + k), y = p.getY(f + k), z = p.getZ(f + k);
+      let u, v; if (nx >= ny && nx >= nz) { u = z; v = y; } else if (ny >= nz) { u = x; v = z; } else { u = x; v = y; }
+      uv[(f + k) * 2] = u * 0.75 + 0.5; uv[(f + k) * 2 + 1] = v * 0.75 + 0.5;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+/* ---- lightning shared uniforms: arcs also light what they touch ---- */
+const ARC_N = NB;
+const arcU = { uArcL: { value: Array.from({ length: ARC_N }, () => new THREE.Vector4()) }, uArcCol: { value: new THREE.Color(0.30, 0.50, 1.0) } };
+function arcGLSL(wrap, vein) {
+  return `
+{
+  float arcV = 0.0;
+  for (int i = 0; i < ${ARC_N}; i++) {
+    vec4 L = uArcL[i];
+    if (L.w <= 0.001) continue;
+    vec3 lv = L.xyz - geometry.position;
+    float d2 = max(dot(lv, lv), 0.05);
+    vec3 ld = lv * inversesqrt(d2);
+    float att = L.w * 11.0 / (d2 + 5.0);
+    float ndl = dot(geometry.normal, ld) * ${wrap} + (1.0 - ${wrap});
+    reflectedLight.directDiffuse += uArcCol * att * max(ndl, 0.0) * BRDF_Diffuse_Lambert(diffuseColor.rgb);
+    vec3 h = normalize(ld + geometry.viewDir);
+    float rl = 1.0 - roughnessFactor, shin = mix(6.0, 240.0, rl * rl);
+    reflectedLight.directSpecular += uArcCol * att * pow(max(dot(geometry.normal, h), 0.0), shin) * (shin + 8.0) * 0.035 * mix(0.3, 1.0, metalnessFactor);
+    arcV += att;
+  }
+  ${vein ? 'totalEmissiveRadiance *= (0.22 + 1.5 * arcV);' : ''}
+}`;
+}
+function addArcLights(mat, wrap, vein) {
+  const key = 'arc' + wrap + (vein ? 'v' : '');
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, arcU);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uArcL[' + ARC_N + '];\nuniform vec3 uArcCol;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + arcGLSL(wrap, vein));
+  };
+}
+
+/* ---- generic camera-facing ribbon (lightning arcs, sky bolts, tethers) ---- */
+const RIB_VERT = `
+attribute float aArc; attribute float aT; attribute float aSide;
+uniform vec3 uA[__N__]; uniform vec3 uB[__N__]; uniform vec4 uP[__N__];
+uniform float uTick;
+varying float vAcross; varying float vI; varying float vAlong;
+float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float vn(float x) { float i = floor(x); return mix(h11(i), h11(i + 1.0), fract(x)); }
+vec3 arcPoint(int k, float t) {
+  vec3 A = uA[k], B = uB[k], ab = B - A;
+  vec3 dir = ab / max(length(ab), 1e-3);
+  vec3 upv = abs(dir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 p0 = normalize(cross(dir, upv)), p1 = cross(dir, p0);
+  float sd = uP[k].z, kk = uTick + sd * 101.0;
+  float amp = min(length(ab) * uP[k].w, 3.0) * 4.0 * t * (1.0 - t);
+  float n1 = vn(t * 4.0 + kk * 7.31) - 0.5, n2 = vn(t * 9.0 + kk * 3.77 + sd * 3.0) - 0.5, n3 = vn(t * 17.0 + kk * 9.13 + sd * 7.0) - 0.5;
+  float m1 = vn(t * 5.0 + kk * 5.19 + sd * 11.0) - 0.5, m2 = vn(t * 13.0 + kk * 1.71 + sd * 13.0) - 0.5;
+  return A + ab * t + p0 * (n1 * 1.0 + n2 * 0.55 + n3 * 0.3) * amp + p1 * (m1 * 0.9 + m2 * 0.4) * amp;
+}
+void main() {
+  int k = int(aArc + 0.5);
+  vec3 p = arcPoint(k, aT);
+  vec3 tang = arcPoint(k, min(aT + 0.03, 1.0)) - arcPoint(k, max(aT - 0.03, 0.0));
+  vec3 sidev = normalize(cross(normalize(tang + vec3(1e-5)), cameraPosition - p));
+  float dist = length(cameraPosition - p);
+  float w = uP[k].y * (0.55 + 0.45 * sin(aT * 3.14159)) * (1.0 + dist * 0.004);
+  vAcross = aSide; vI = uP[k].x; vAlong = aT;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p + sidev * aSide * w, 1.0);
+}`;
+const RIB_FRAG = `
+uniform vec3 uCore; uniform vec3 uGlow;
+varying float vAcross; varying float vI; varying float vAlong;
+void main() {
+  float a = 1.0 - abs(vAcross);
+  vec3 c = uCore * pow(a, 6.0) * 2.4 + uGlow * a * a * 0.5;
+  float fade = smoothstep(0.0, 0.06, vAlong) * (1.0 - smoothstep(0.94, 1.0, vAlong));
+  gl_FragColor = vec4(c * vI * fade, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`;
+function ribbon(n, segs, core, glow, opacity) {
+  const NP = segs + 1, pos = new Float32Array(n * NP * 2 * 3), aArc = new Float32Array(n * NP * 2), aT = new Float32Array(n * NP * 2), aSide = new Float32Array(n * NP * 2), idx = [];
+  for (let k = 0; k < n; k++) for (let i = 0; i < NP; i++) for (let s = 0; s < 2; s++) {
+    const v = k * NP * 2 + i * 2 + s;
+    aArc[v] = k; aT[v] = i / segs; aSide[v] = s ? 1 : -1;
+  }
+  for (let k = 0; k < n; k++) for (let i = 0; i < segs; i++) {
+    const b = k * NP * 2 + i * 2;
+    idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aArc', new THREE.BufferAttribute(aArc, 1));
+  g.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
+  g.setAttribute('aSide', new THREE.BufferAttribute(aSide, 1));
+  g.setIndex(idx);
+  const mk = (v) => ({ value: Array.from({ length: n }, () => v()) });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uA: mk(() => new THREE.Vector3()), uB: mk(() => new THREE.Vector3()), uP: mk(() => new THREE.Vector4(0, 0.1, 0, 0.14)), uTick: { value: 0 },
+      uCore: { value: new THREE.Color(...core) }, uGlow: { value: new THREE.Color(...glow) } },
+    vertexShader: RIB_VERT.split('__N__').join('(' + n + ')'), fragmentShader: RIB_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false;
+  mesh.userData.opacity = opacity;
+  return mesh;
+}
+
+/* ---- stage ---- */
+function buildStage() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.55;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(new THREE.Color(0.085, 0.10, 0.13), 0.0062);
+  camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 2000);
+  R.aspect = w / h;
+}
+function onResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (R.RT) { renderer.getDrawingBufferSize(_w1); R.RT.setSize(_w1.x, _w1.y); }
+  if (R.postMat) R.postMat.uniforms.uRes.value.set(_w1.x, _w1.y);
+  if (R.hudCam) { R.hudCam.right = w; R.hudCam.top = h; R.hudCam.updateProjectionMatrix(); R.hudW = w; R.hudH = h; }
+  R.aspect = w / h;
+}
+function buildEnvironment() {                              // one storm env map at startup (PMREM from an in-memory scene)
+  const g = new THREE.SphereGeometry(40, 24, 16), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.sqrt(x * x + y * y + z * z) || 1, dy = y / l;
+    const band = Math.exp(-(dy * dy) / 0.02), n = 0.65 + 0.5 * n3(x * 0.09, y * 0.09, z * 0.09, 61);
+    let r = lerp(0.030, 0.26, band) * n, gg = lerp(0.038, 0.30, band) * n, b = lerp(0.055, 0.38, band) * n;
+    if (dy < -0.03) { const k = smooth((-dy - 0.03) / 0.1); r = lerp(r, 0.04, k); gg = lerp(gg, 0.045, k); b = lerp(b, 0.05, k); }
+    col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const es = new THREE.Scene();
+  es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(es, 0.04).texture;
+  pm.dispose();
+}
+function buildSky() {
+  R.skyMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uFlash: { value: 0 }, uFog: { value: scene.fog.color.clone() },
+      uZen: { value: new THREE.Color(0.020, 0.027, 0.045) }, uHor: { value: new THREE.Color(0.11, 0.13, 0.17) } },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float uTime; uniform float uFlash; uniform vec3 uFog; uniform vec3 uZen; uniform vec3 uHor;
+      varying vec3 vDir;
+      float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn2(p); p = p * 2.03 + vec2(17.1, 9.7); a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(vDir);
+        float y = d.y;
+        vec2 uv = d.xz / max(abs(y) + 0.14, 0.06);
+        vec2 drift = vec2(uTime * 0.010, uTime * 0.0035);
+        float n = fbm(uv * 0.8 + drift), n2 = fbm(uv * 3.3 - drift * 1.6 + 5.0);
+        float cloud = n * 0.7 + n2 * 0.3;
+        vec3 col = mix(uZen, uHor, pow(1.0 - clamp(abs(y), 0.0, 1.0), 4.0)) * (0.55 + 1.0 * cloud);
+        col += vec3(0.06, 0.07, 0.09) * pow(n2, 3.0) * 2.5;
+        col = mix(col, uFog, smoothstep(0.02, -0.10, y));
+        col += uFlash * vec3(0.55, 0.60, 0.75) * (0.4 + 0.9 * cloud) * smoothstep(-0.2, 0.3, y);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  });
+  R.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), R.skyMat);
+  R.sky.frustumCulled = false; R.sky.renderOrder = -10;
+  scene.add(R.sky);
+}
+function buildLights() {
+  R.hemi = new THREE.HemisphereLight(0x7f93b8, 0x1b1f18, 0.25);      // ambient fill (never above 0.25)
+  scene.add(R.hemi);
+  R.key = new THREE.DirectionalLight(0xb4c9ff, 2.3);
+  R.key.position.set(-80, 110, 50); R.key.target.position.set(10, 8, 0);
+  R.key.castShadow = true;
+  R.key.shadow.mapSize.set(2048, 2048);
+  const sc = R.key.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 320;
+  sc.updateProjectionMatrix();
+  R.key.shadow.bias = -0.0006; R.key.shadow.normalBias = 0.6;
+  scene.add(R.key, R.key.target);
+}
+function buildGround() {
+  const NR = 56, NA = 128, pos = [], col = [], uv = [], idx = [];
+  for (let i = 0; i <= NR; i++) {
+    const rr = i === 0 ? 0 : 0.4 + Math.pow(i / NR, 1.35) * 150;
+    for (let j = 0; j <= NA; j++) {
+      const a = j / NA * TAU, x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainH(x, z);
+      pos.push(x, y, z); uv.push(x / 7, z / 7);
+      const rock = smooth((rr - 88) / 5), v = 0.85 + 0.3 * n2(x * 0.09, z * 0.09, 51);
+      col.push(lerp(v, 0.62, rock), lerp(v * 0.96, 0.60, rock), lerp(v * 0.9, 0.66, rock));
+    }
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) {
+    const a = i * (NA + 1) + j, b = a + NA + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ map: groundTexture(), vertexColors: true, roughness: 0.9, metalness: 0.0 });
+  WET.push([mat, 0.9, 0.65, null, 0.3]);                          // ground: tempered env reflection
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
+  scene.add(m);
+}
+function buildGrass() {
+  const N = 100000, rs = stream('grass');
+  const off = new Float32Array(N * 3), dat = new Float32Array(N * 4), lean = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) {
+    const u = rs(), rr = u < 0.72 ? 44 * Math.sqrt(u / 0.72) : Math.sqrt(lerp(44 * 44, 86 * 86, (u - 0.72) / 0.28)), a = rs() * TAU;
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    off[i * 3] = x; off[i * 3 + 1] = terrainH(x, z); off[i * 3 + 2] = z;
+    dat[i * 4] = 0.4 + 0.5 * rs(); dat[i * 4 + 1] = 0.05 + 0.05 * rs(); dat[i * 4 + 2] = rs(); dat[i * 4 + 3] = rs();
+    lean[i * 2] = (rs() - 0.5) * 0.3; lean[i * 2 + 1] = (rs() - 0.5) * 0.3;
+  }
+  const base = new THREE.BufferGeometry(), rows = 4, bp = [], bn = [], bi = [], wid = [1, 0.7, 0.36, 0];
+  for (let r = 0; r < rows; r++) for (let s = 0; s < 2; s++) { bp.push((s ? 0.5 : -0.5) * wid[r], r / (rows - 1), 0); bn.push(0, 0.8, 0.6); }
+  for (let r = 0; r < rows - 1; r++) { const b = r * 2; bi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+  base.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+  base.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3));
+  base.setIndex(bi);
+  const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.attributes.position = base.attributes.position; g.attributes.normal = base.attributes.normal;
+  g.setAttribute('aOffset', new THREE.InstancedBufferAttribute(off, 3));
+  g.setAttribute('aData', new THREE.InstancedBufferAttribute(dat, 4));
+  g.setAttribute('aLean', new THREE.InstancedBufferAttribute(lean, 2));
+  g.instanceCount = N;
+  const nr = RINGS.length;
+  R.grassU = { uTime: { value: 0 }, uRings: { value: RINGS.map((r) => new THREE.Vector4(r.x, r.z, r.t0, r.s)) },
+    uRingP: { value: RINGS.map((r) => new THREE.Vector4(r.maxR, 0, 0, 0)) } };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+  WET.push([mat, 0.9, 0.8, null, 0.6]);                           // grass shares the ground's wet sheen
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, R.grassU, arcU);
+    sh.vertexShader = ('attribute vec3 aOffset; attribute vec4 aData; attribute vec2 aLean; uniform float uTime; uniform vec4 uRings[' + nr + ']; uniform vec4 uRingP[' + nr + '];\n'
+      + 'varying float vH; varying float vCm;\n' + sh.vertexShader)
+      .replace('#include <beginnormal_vertex>', `
+        float yaw = aData.z * 6.2831853, cy = cos(yaw), sy = sin(yaw);
+        vec3 objectNormal = vec3(normal.x * cy, normal.y, -normal.x * sy + normal.z * cy);`)
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = vec3(position);
+        {
+          vec3 wp = aOffset;
+          float hgt = position.y;
+          float ph = wp.x * 0.33 - uTime * 2.7 + aData.z * 6.2831853;
+          float gust = 0.55 + 0.45 * sin(uTime * 0.63 + wp.x * 0.045 + wp.z * 0.03 + 0.5 * sin(uTime * 0.21));
+          float sway = (0.07 + 0.13 * gust) * sin(ph) + 0.035 * sin(ph * 2.17 + 1.3) + 0.02 * sin(ph * 4.1);
+          vec2 bend = vec2(1.0, 0.22 * sin(wp.z * 0.15 + uTime * 0.8)) * sway + aLean;
+          vec2 push = vec2(0.0); float flt = 0.0;
+          for (int i = 0; i < ${nr}; i++) {                    // shockwave fronts travel at 30 m/s; blades flatten and recover over 1.5 s
+            vec4 Rg = uRings[i];
+            float age = uTime - Rg.z;
+            if (Rg.w > 0.0 && age > 0.0 && age < 3.2) {
+              float dist = length(wp.xz - Rg.xy);
+              float u = (age * 30.0 - dist) * 0.0333333;
+              float lim = uRingP[i].x;
+              if (u > -0.09 && u < 1.5 && (lim <= 0.0 || dist < lim)) {
+                float s = u < 0.0 ? smoothstep(-0.09, 0.0, u) : 1.0 - u * 0.6666667;
+                push += (wp.xz - Rg.xy) / max(dist, 0.3) * s * Rg.w;
+                flt = max(flt, s * min(Rg.w, 1.2));
+              }
+            }
+          }
+          bend += push * 0.75;
+          float hb = hgt * hgt;
+          vec3 p = wp;
+          p.xz += bend * hb * aData.x;
+          p.y -= flt * hb * aData.x * 0.62;
+          p.x += position.x * aData.y * (1.0 - 0.6 * hgt) * cy;
+          p.z -= position.x * aData.y * (1.0 - 0.6 * hgt) * sy;
+          transformed = p;
+        }
+        vH = position.y; vCm = aData.w;`);
+    sh.fragmentShader = ('uniform vec3 uGrassA; uniform vec3 uGrassB; uniform vec3 uGrassFar; varying float vH; varying float vCm;\n' + sh.fragmentShader)
+      .replace('#include <common>', '#include <common>\nuniform vec4 uArcL[' + ARC_N + '];\nuniform vec3 uArcCol;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(uGrassA, uGrassB, vH * vH) * mix(0.82, 1.18, vCm);\n diffuseColor.rgb = mix(diffuseColor.rgb, uGrassFar, smoothstep(14.0, 46.0, length(vViewPosition)));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + arcGLSL('0.5', false));
+  };
+  mat.customProgramCacheKey = () => 'grass';
+  R.grassU.uGrassA = { value: new THREE.Color(0.055, 0.125, 0.028) }; R.grassU.uGrassB = { value: new THREE.Color(0.26, 0.42, 0.10) };
+  R.grassU.uGrassFar = { value: new THREE.Color(0.085, 0.17, 0.05) };   // two-tone green, paler tip
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+function buildRocks() {
+  const tex = rockTextures();
+  const mat = new THREE.MeshStandardMaterial({ map: tex.map, roughnessMap: tex.rough, roughness: 0.9, metalness: 0.1, emissiveMap: tex.emis, emissive: new THREE.Color(0.25, 0.5, 1.0), emissiveIntensity: 0.45 });
+  addArcLights(mat, '1.0', true);
+  WET.push([mat, 0.9, 0.6, null, 0.55]);
+  const geos = [0, 1, 2, 3].map((k) => makeRock(4200 + k * 17));
+  const lists = [[], [], [], []];
+  BOULDERS.forEach((b, i) => lists[b.var].push(i));
+  R.rockMeshes = lists.map((l, k) => { const m = new THREE.InstancedMesh(geos[k], mat, Math.max(1, l.length)); m.count = l.length; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+  R.rockLists = lists;
+  const cg = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
+  R.cores = new THREE.InstancedMesh(cg, new THREE.MeshBasicMaterial({ color: 0x04060a, transparent: true, opacity: 0.8 }), NB);
+  R.cores.frustumCulled = false;
+  scene.add(R.cores);
+}
+function buildWeakPoints() {
+  const halo = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }, false);
+  R.wpMesh = []; R.wpHalo = [];
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff8a20, toneMapped: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }));
+    scene.add(m, s); R.wpMesh.push(m); R.wpHalo.push(s);
+  }
+}
+const BOLTS = [                                            // sky lightning: cloud point, ground/target point (filled at boot for the head)
+  { t: 8.2, from: new V3(112, 330, -60), to: new V3(86, 0, -22) },
+  { t: 25.0, from: new V3(-30, 340, 60), to: new V3() },
+  { t: 33.0, from: new V3(170, 330, 150), to: new V3(118, 0, 96) },
+];
+function flashAt(simTime) {
+  let f = 0;
+  for (const b of BOLTS) { const u = simTime - b.t; if (u >= 0 && u < 0.4) f += (1 - u / 0.4) * (1 - u / 0.4); }
+  return Math.min(f, 1);
+}
+function buildArcs() {
+  R.arcMesh = ribbon(ARCS.length, 12, [0.75, 0.9, 1.0], [0.25, 0.45, 1.0], 1);
+  scene.add(R.arcMesh);
+  const rs = stream('bolts'), pieces = [];
+  BOLTS[1].to.copy(titanPose(25.0, makeTitanPose()).bone[B_HEAD].b);     // the second bolt hits the Titan's head
+  for (const b of BOLTS) {
+    let prev = b.from;
+    for (let k = 0; k < 3; k++) {                          // main channel in three chained pieces
+      const end = (k === 2) ? b.to : b.from.clone().lerp(b.to, (k + 1) / 3).add(new V3((rs() - 0.5) * 60, 0, (rs() - 0.5) * 60));
+      pieces.push({ t: b.t, a: prev.clone(), b: end.clone(), w: 1.4, jag: 0.05, main: true }); prev = end;
+    }
+    const chain = pieces.slice(-3);
+    for (let k = 0; k < 6; k++) {                          // branches
+      const pc = chain[k % 3], u = 0.15 + 0.7 * rs(), a = pc.a.clone().lerp(pc.b, u);
+      const end = a.clone().add(new V3((rs() - 0.5) * 90, -(15 + 45 * rs()), (rs() - 0.5) * 90));
+      pieces.push({ t: b.t, a, b: end, w: 0.55, jag: 0.07, main: false });
+    }
+  }
+  R.bolts = pieces;
+  R.boltMesh = ribbon(pieces.length, 12, [1.0, 1.0, 1.0], [0.55, 0.7, 1.0], 1);
+  scene.add(R.boltMesh);
+}
+function buildRain() {
+  const N = 20000, rs = stream('rain'), seed = new Float32Array(N * 4), misc = new Float32Array(N * 3), pos = [], uv = [], idx = [];
+  for (let i = 0; i < N; i++) { for (let c = 0; c < 4; c++) seed[i * 4 + c] = rs(); misc[i * 3] = 0.55 + 0.5 * rs(); misc[i * 3 + 1] = 0.012 + 0.012 * rs(); misc[i * 3 + 2] = 0.35 + 0.65 * rs(); }
+  pos.push(-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0); uv.push(0, 0, 1, 0, 0, 1, 1, 1); idx.push(0, 1, 2, 1, 3, 2);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
+  g.setAttribute('aMisc', new THREE.InstancedBufferAttribute(misc, 3));
+  g.instanceCount = N;
+  R.rainU = { uTime: { value: 0 }, uCam: { value: new V3() }, uVel: { value: new V3(13, -22.5, 0) }, uBox: { value: new V3(64, 36, 64) } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: R.rainU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec4 aSeed; attribute vec3 aMisc;
+      uniform float uTime; uniform vec3 uCam; uniform vec3 uVel; uniform vec3 uBox;
+      varying vec2 vUv; varying float vA;
+      void main() {
+        float sp = 0.85 + 0.3 * aSeed.w;
+        vec3 p = aSeed.xyz * uBox + uVel * sp * uTime;        // seeded start + velocity * time, wrapped in a box that follows the camera
+        vec3 lo = uCam - uBox * 0.5;
+        p = mod(p - lo, uBox) + lo;
+        vec3 vdir = normalize(uVel);
+        float dist = length(cameraPosition - p);
+        vec3 side = normalize(cross(vdir, cameraPosition - p));
+        vec3 q = p + vdir * position.y * aMisc.x + side * position.x * aMisc.y * (1.0 + dist * 0.02);
+        vec3 e3 = smoothstep(vec3(0.0), vec3(5.0), p - lo) * (vec3(1.0) - smoothstep(uBox - vec3(5.0), uBox, p - lo));
+        vA = aMisc.z * e3.x * e3.y * e3.z * smoothstep(1.5, 4.0, dist) * (1.0 - smoothstep(28.0, 40.0, dist));
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 vUv; varying float vA;
+      void main() {
+        float a = (1.0 - abs(vUv.x - 0.5) * 2.0) * smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.75, 1.0, vUv.y)) * vA;
+        gl_FragColor = vec4(vec3(0.55, 0.66, 0.85), a * 0.5);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+  });
+  R.rain = new THREE.Mesh(g, mat); R.rain.frustumCulled = false;
+  scene.add(R.rain);
+  // splash rings near the camera
+  const NS = 700, off = new Float32Array(NS * 2), ph = new Float32Array(NS), gh = new Float32Array(NS);
+  R.splashOff = off;
+  for (let i = 0; i < NS; i++) { off[i * 2] = rs(); off[i * 2 + 1] = rs(); ph[i] = rs(); }
+  const ring = canvasTex(64, 64, (c) => { c.strokeStyle = 'rgba(255,255,255,1)'; c.lineWidth = 4; c.beginPath(); c.arc(32, 32, 26, 0, TAU); c.stroke(); }, false);
+  const sg = new THREE.InstancedBufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); sg.setIndex(idx);
+  sg.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 2));
+  sg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+  R.splashH = new THREE.InstancedBufferAttribute(gh, 1);
+  sg.setAttribute('aH', R.splashH); sg.instanceCount = NS;
+  R.splashU = { uTime: { value: 0 }, uCam: { value: new V3() }, uMap: { value: ring } };
+  R.splash = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+    uniforms: R.splashU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec2 aOff; attribute float aPh; attribute float aH;
+      uniform float uTime; uniform vec3 uCam;
+      varying vec2 vUv; varying float vA;
+      void main() {
+        vec2 p = uCam.xz + (aOff - 0.5) * 26.0;
+        float life = fract(uTime * 2.6 + aPh);
+        float sz = 0.05 + 0.32 * life;
+        vec3 q = vec3(p.x + position.x * sz, aH + 0.02, p.y + position.y * sz);
+        vA = (1.0 - life) * (1.0 - life) * 0.55 * smoothstep(0.8, 3.0, length(uCam - q));
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap; varying vec2 vUv; varying float vA;
+      void main() {
+        vec4 t = texture2D(uMap, vUv);
+        gl_FragColor = vec4(vec3(0.55, 0.66, 0.85), t.a * vA);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+  }));
+  R.splash.frustumCulled = false;
+  scene.add(R.splash);
+}
+
+
+/* ---- hunter: an original hooded skirmisher with a red cloak, wrist launcher and energy blade ---- */
+function buildHunter() {
+  const lin = (r, g, b) => new THREE.Color(r, g, b);
+  const M = R.hm = {
+    cloth: new THREE.MeshStandardMaterial({ color: lin(0.016, 0.020, 0.028), roughness: 0.9 }),
+    leather: new THREE.MeshStandardMaterial({ color: lin(0.05, 0.028, 0.016), roughness: 0.85 }),
+    metal: new THREE.MeshStandardMaterial({ color: lin(0.32, 0.36, 0.42), roughness: 0.5, metalness: 0.85 }),
+    accent: new THREE.MeshStandardMaterial({ color: lin(1.0, 0.085, 0.008), roughness: 0.6, emissive: lin(0.25, 0.03, 0.0) }),
+    glow: new THREE.MeshBasicMaterial({ color: lin(0.7, 2.6, 3.0) }),
+  };
+  M.cloak = new THREE.MeshStandardMaterial({ color: lin(0.75, 0.05, 0.006), roughness: 0.85, side: THREE.DoubleSide });
+  WET.push([M.cloth, 0.9, 0.7], [M.leather, 0.85, 0.7], [M.metal, 0.5, 0.9], [M.accent, 0.6, 0.8], [M.cloak, 0.85, 0.7]);
+  for (const k in M) addArcLights(M[k], '1.0', false);
+  const mesh = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; m.castShadow = true; return m; };
+  R.hp = [];
+  const part = (...ms) => { const g = new THREE.Group(); ms.forEach((m) => g.add(m)); scene.add(g); R.hp.push(g); return g; };
+  const HP = Math.PI / 2;
+  part(mesh(new THREE.ConeGeometry(0.135, 0.27, 8), M.accent, 0, 0.11, 0.02, 0.35), mesh(new THREE.SphereGeometry(0.1, 12, 9), M.cloth, 0, 0.03, 0),
+    mesh(new THREE.BoxGeometry(0.13, 0.07, 0.07), M.metal, 0, -0.01, -0.06), mesh(new THREE.BoxGeometry(0.11, 0.02, 0.012), M.glow, 0, 0.02, -0.097));            // 0 head
+  part(mesh(new THREE.CylinderGeometry(0.17, 0.125, 0.46, 7), M.cloth), mesh(new THREE.BoxGeometry(0.25, 0.2, 0.05), M.metal, 0, 0.09, -0.105),
+    mesh(new THREE.TorusGeometry(0.115, 0.028, 6, 12), M.accent, 0, 0.22, 0, HP), mesh(new THREE.BoxGeometry(0.16, 0.22, 0.08), M.leather, 0, 0.02, 0.13));   // 1 torso
+  part(mesh(new THREE.CylinderGeometry(0.125, 0.105, 0.24, 7), M.leather), mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.035, 10), M.accent, 0, 0.085, 0));   // 2 pelvis
+  const uarm = () => part(mesh(new THREE.CylinderGeometry(0.047, 0.04, 0.3, 7), M.cloth), mesh(new THREE.SphereGeometry(0.078, 9, 7), M.metal, 0, 0.13, 0),
+    mesh(new THREE.TorusGeometry(0.052, 0.012, 5, 10), M.accent, 0, -0.1, 0, HP));
+  uarm(); uarm();                                                                                                                                                // 3, 4 upper arms
+  part(mesh(new THREE.CylinderGeometry(0.04, 0.034, 0.28, 7), M.cloth), mesh(new THREE.BoxGeometry(0.05, 0.13, 0.05), M.metal, 0.055, 0.01, 0),
+    mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), M.glow, 0.058, 0.085, 0));                                                                                  // 5 left forearm + launcher
+  part(mesh(new THREE.CylinderGeometry(0.04, 0.034, 0.28, 7), M.cloth), mesh(new THREE.CylinderGeometry(0.047, 0.043, 0.13, 7), M.leather, 0, 0.03, 0));    // 6 right forearm
+  part(mesh(new THREE.SphereGeometry(0.042, 9, 7), M.leather));                                                                                                // 7 left hand
+  const bladeGlow = new THREE.MeshBasicMaterial({ color: lin(0.2, 1.3, 1.7), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  part(mesh(new THREE.SphereGeometry(0.042, 9, 7), M.leather), mesh(new THREE.ConeGeometry(0.036, 1.9, 4), M.glow, 0, 1.01, 0), mesh(new THREE.PlaneGeometry(0.17, 1.9), bladeGlow, 0, 1.01, 0));   // 8 right hand + blade
+  const thigh = () => part(mesh(new THREE.CylinderGeometry(0.072, 0.058, 0.44, 7), M.cloth));
+  thigh(); thigh();                                                                                                                                              // 9, 10 thighs
+  const shin = () => part(mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.44, 7), M.cloth), mesh(new THREE.SphereGeometry(0.062, 8, 6), M.metal, 0, 0.19, -0.02),
+    mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 7), M.leather, 0, -0.17, 0));
+  shin(); shin();                                                                                                                                                // 11, 12 shins
+  const foot = () => part(mesh(new THREE.BoxGeometry(0.085, 0.25, 0.07), M.leather, 0, 0.06, -0.062));
+  foot(); foot();                                                                                                                                                // 13, 14 feet
+  R.cloak = mesh(new THREE.CylinderGeometry(0.2, 0.36, 0.52, 10, 1, true), M.cloak); scene.add(R.cloak);
+}
+function setPart(obj, a, b, ref) {                         // frame: +Y along a->b, +Z toward ref (projected), +X = Y x Z
+  _w2.subVectors(b, a);
+  const l = _w2.length() || 1e-6; _w2.multiplyScalar(1 / l);
+  let zx = ref.x - _w2.x * ref.dot(_w2), zy = ref.y - _w2.y * ref.dot(_w2), zz = ref.z - _w2.z * ref.dot(_w2);
+  let n = Math.sqrt(zx * zx + zy * zy + zz * zz);
+  if (n < 1e-3) { zx = -_w2.x; zy = -_w2.y; zz = -_w2.z; n = 1; }
+  zx /= n; zy /= n; zz /= n;
+  _m4.set(zy * _w2.z - zz * _w2.y, _w2.x, zx, 0, zz * _w2.x - zx * _w2.z, _w2.y, zy, 0, zx * _w2.y - zy * _w2.x, _w2.z, zz, 0, 0, 0, 0, 1);
+  obj.quaternion.setFromRotationMatrix(_m4);
+  obj.position.addVectors(a, b).multiplyScalar(0.5);
+}
+function syncHunter(simTime) {
+  const J = S.J, U = S.U, F = S.F, P = R.hp;
+  const Rg = _cr.crossVectors(F, U).normalize();
+  _d1.copy(J[2]).addScaledVector(U, -0.12); _d2.copy(J[2]).addScaledVector(U, 0.12); setPart(P[2], _d1, _d2, F);
+  _d1.copy(J[2]).addScaledVector(U, 0.10); _d2.copy(J[1]).addScaledVector(U, 0.22); setPart(P[1], _d1, _d2, F);
+  _d1.copy(J[1]).addScaledVector(U, 0.12); _d3.copy(S.look).negate(); setPart(P[0], _d1, J[0], _d3);
+  for (let s = 0; s < 2; s++) {
+    const sh = J[3 + s], el = J[5 + s], ha = J[7 + s];
+    setPart(P[3 + s], sh, el, Rg); setPart(P[5 + s], el, ha, Rg);
+    _d1.subVectors(ha, el).normalize(); _d2.copy(ha).addScaledVector(_d1, 0.17); setPart(P[7 + s], ha, _d2, Rg);
+    setPart(P[9 + s], J[9 + s], J[11 + s], F); setPart(P[11 + s], J[11 + s], J[13 + s], F);
+    _d1.copy(F).addScaledVector(U, -F.dot(U));                                            // toe direction: forward, perpendicular to the body's up
+    if (_d1.lengthSq() < 0.05) _d1.copy(Rg).cross(U).negate();
+    _d1.normalize(); _d2.copy(J[13 + s]).addScaledVector(_d1, 0.2); setPart(P[13 + s], J[13 + s], _d2, U);
+  }
+  const sp = S.vel.length();                                                                // cloak trails behind, flutters in the wind
+  _d1.copy(U).negate().addScaledVector(S.vel, -0.02 * clamp(sp / 12, 0, 1.6));
+  _d1.x += 0.14 * Math.sin(simTime * 9.1) + 0.2; _d1.z += 0.1 * Math.sin(simTime * 7.3 + 1.0); _d1.normalize();
+  R.cloak.position.copy(J[1]).addScaledVector(U, 0.18);
+  R.cloak.quaternion.setFromUnitVectors(UP, _d2.copy(_d1).negate());
+}
+
+/* ---- tether ribbons ---- */
+function buildRopes() {
+  const base = new THREE.PlaneGeometry(1, 1);
+  R.ropeMesh = TETHERS.map(() => {
+    const n = ROPE_N, pos = new Float32Array(n * 6), tan = new Float32Array(n * 6), side = new Float32Array(n * 2), across = new Float32Array(n * 2), idx = [];
+    for (let i = 0; i < n; i++) { side[i * 2] = -1; side[i * 2 + 1] = 1; across[i * 2] = -1; across[i * 2 + 1] = 1; }
+    for (let i = 0; i < n - 1; i++) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aTan', new THREE.BufferAttribute(tan, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+    g.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
+    g.setIndex(idx);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uAlpha: { value: 1 }, uCol: { value: new THREE.Color(1.6, 1.15, 0.55) } },
+      vertexShader: `
+        attribute vec3 aTan; attribute float aSide; attribute float aAcross;
+        uniform float uAlpha;
+        varying float vA; varying float vX;
+        void main() {
+          vec3 tang = normalize(aTan + vec3(1e-5, 0.0, 0.0));
+          vec3 sidev = normalize(cross(tang, cameraPosition - position));
+          float dist = length(cameraPosition - position);
+          float w = max(0.03, dist * 0.0025);
+          vA = uAlpha; vX = aAcross;
+          gl_Position = projectionMatrix * viewMatrix * vec4(position + sidev * aSide * w, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uCol; varying float vA; varying float vX;
+        void main() {
+          float a = 1.0 - abs(vX);
+          gl_FragColor = vec4(uCol * (0.25 + 1.4 * pow(a, 4.0)), a * vA);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6; scene.add(m);
+    return m;
+  });
+}
+function syncRopes() {
+  for (let ti = 0; ti < 3; ti++) {
+    const m = R.ropeMesh[ti], on = S.ropeActive[ti];
+    m.visible = on;
+    if (!on) continue;
+    m.material.uniforms.uAlpha.value = S.ropeAlpha[ti];
+    const src = S.rope[ti], pos = m.geometry.attributes.position.array, tan = m.geometry.attributes.aTan.array;
+    for (let i = 0; i < ROPE_N; i++) {
+      const i0 = Math.max(0, i - 1) * 3, i1 = Math.min(ROPE_N - 1, i + 1) * 3, c = i * 3, v = i * 6;
+      pos[v] = pos[v + 3] = src[c]; pos[v + 1] = pos[v + 4] = src[c + 1]; pos[v + 2] = pos[v + 5] = src[c + 2];
+      tan[v] = tan[v + 3] = src[i1] - src[i0]; tan[v + 1] = tan[v + 4] = src[i1 + 1] - src[i0 + 1]; tan[v + 2] = tan[v + 5] = src[i1 + 2] - src[i0 + 2];
+    }
+    m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.aTan.needsUpdate = true;
+  }
+}
+
+/* ---- debris: closed-form ballistic bursts (sparks, dust, clods, grass slivers) ---- */
+const DEBRIS_VERT = `
+attribute vec3 aStart; attribute vec3 aVel; attribute float aT0; attribute float aLife; attribute vec2 aSize; attribute vec2 aMisc; attribute vec3 aColor;
+uniform float uTime;
+varying vec2 vUv; varying float vA; varying vec3 vCol;
+void main() {
+  float tau = uTime - aT0;
+  float u = clamp(tau / aLife, 0.0, 1.0);
+  vec3 p = aStart; float sx; float sy; float ang = aMisc.x * tau; vA = 1.0; vCol = aColor;
+#ifdef DUST
+  p += aVel * tau * (1.0 - 0.45 * u) + vec3(1.5, 1.0, 0.0) * tau * (1.0 - 0.5 * u);
+  sx = mix(aSize.x, aSize.y, sqrt(u)); sy = sx;
+  vA = (1.0 - u) * smoothstep(0.0, 0.1, u);
+#else
+  float tc = min(tau, aMisc.y);
+  p += aVel * tc + vec3(0.0, -4.905 * tc * tc, 0.0);
+  sx = aSize.x; sy = aSize.y;
+  #ifdef SPARK
+  vA = tau >= 0.0 ? 1.0 - u : 0.0; sx *= (1.0 - 0.6 * u); sy = sx;
+  #else
+  vA = (tau >= 0.0 && tau < aLife) ? 1.0 : 0.0;
+  #endif
+#endif
+  if (vA <= 0.0) p = vec3(0.0, -5000.0, 0.0);
+  vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float c = cos(ang), s = sin(ang);
+  vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * vec2(sx, sy);
+  p += cr * q.x + cu * q.y;
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+const DEBRIS_FRAG = `
+uniform sampler2D uMap; uniform float uLight;
+varying vec2 vUv; varying float vA; varying vec3 vCol;
+void main() {
+  vec4 t = texture2D(uMap, vUv);
+  vec3 c = vCol * uLight;
+  #ifdef SPARK
+  gl_FragColor = vec4(c * 2.2, t.a * vA);
+  #else
+  gl_FragColor = vec4(c, t.a * vA * 0.72);
+  #endif
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`;
+function makeBurst(kind, items, map, additive) {
+  const n = items.length, st = new Float32Array(n * 3), vel = new Float32Array(n * 3), t0 = new Float32Array(n), life = new Float32Array(n), sz = new Float32Array(n * 2), misc = new Float32Array(n * 2), col = new Float32Array(n * 3);
+  items.forEach((p, i) => {
+    st.set([p.x, p.y, p.z], i * 3); vel.set([p.vx, p.vy, p.vz], i * 3); t0[i] = p.t; life[i] = p.life; sz.set([p.s0, p.s1], i * 2); misc.set([p.spin, p.tg], i * 2); col.set([p.r, p.g, p.b], i * 3);
+  });
+  const base = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
+  g.index = base.index; g.attributes.position = base.attributes.position; g.attributes.uv = base.attributes.uv;
+  g.setAttribute('aStart', new THREE.InstancedBufferAttribute(st, 3)); g.setAttribute('aVel', new THREE.InstancedBufferAttribute(vel, 3));
+  g.setAttribute('aT0', new THREE.InstancedBufferAttribute(t0, 1)); g.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
+  g.setAttribute('aSize', new THREE.InstancedBufferAttribute(sz, 2)); g.setAttribute('aMisc', new THREE.InstancedBufferAttribute(misc, 2));
+  g.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 3));
+  g.instanceCount = n;
+  const mat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uMap: { value: map }, uLight: { value: 1 } }, defines: { [kind]: 1 },
+    vertexShader: DEBRIS_VERT, fragmentShader: DEBRIS_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = additive ? 7 : 4;
+  scene.add(m);
+  return m;
+}
+function buildDebris() {
+  const rs = stream('debris'), St = makeState(), dust = [], spark = [], solid = [];
+  const puff = (t, x, z, n, rad, up, s0, s1) => {
+    for (let i = 0; i < n; i++) {
+      const a = rs() * TAU, sp = rad * (0.4 + rs()), px = x + (rs() - 0.5) * rad * 0.6, pz = z + (rs() - 0.5) * rad * 0.6, k = 0.7 + 0.6 * rs();
+      dust.push({ t: t + rs() * 0.12, x: px, y: terrainH(px, pz) + 0.2 + rs() * 0.8, z: pz, vx: Math.cos(a) * sp, vy: up * (0.3 + rs()), vz: Math.sin(a) * sp, life: 1.0 + rs() * 1.2, s0: s0 * k, s1: s1 * k, spin: (rs() - 0.5) * 2, tg: 0, r: 0.40 * k, g: 0.36 * k, b: 0.31 * k });
+    }
+  };
+  const clod = (t, x, y, z, n, rad, up, sliver) => {
+    for (let i = 0; i < n; i++) {
+      const a = rs() * TAU, sp = rad * (0.35 + rs()), vy = up * (0.5 + rs()), px = x + (rs() - 0.5) * 3, pz = z + (rs() - 0.5) * 3, py = y + rs() * 0.5;
+      const tg = (vy + Math.sqrt(vy * vy + 2 * GRAV * Math.max(py - terrainH(px, pz) - 0.1, 0))) / GRAV, k = 0.7 + 0.6 * rs();
+      solid.push(sliver ? { t, x: px, y: py, z: pz, vx: Math.cos(a) * sp, vy, vz: Math.sin(a) * sp, life: tg + 1.6, s0: 0.06, s1: 0.5 + 0.3 * rs(), spin: (rs() - 0.5) * 16, tg, r: 0.07 * k, g: 0.15 * k, b: 0.03 * k }
+                       : { t, x: px, y: py, z: pz, vx: Math.cos(a) * sp, vy, vz: Math.sin(a) * sp, life: tg + 1.6, s0: 0.2 + 0.35 * rs(), s1: 0.16 + 0.3 * rs(), spin: (rs() - 0.5) * 14, tg, r: 0.05 * k, g: 0.032 * k, b: 0.02 * k });
+    }
+  };
+  for (const ff of FOOTFALLS) { titanBody(ff[0], TPT); puff(ff[0] + 0.02, TPT.ankle[ff[1]].x, TPT.ankle[ff[1]].z, 34, 5, 2.5, 1.6, 4.6); }
+  puff(7.52, SLAM_S.x, SLAM_S.z, 110, 12, 6, 2.5, 8); clod(7.5, SLAM_S.x, SLAM_S.y, SLAM_S.z, 150, 14, 11, false); clod(7.5, SLAM_S.x, SLAM_S.y, SLAM_S.z, 120, 10, 8, true);
+  titanBody(13.0, TPT);
+  puff(13.02, TPT.knee[0].x, TPT.knee[0].z, 60, 7, 4, 2, 6); clod(13.0, TPT.knee[0].x, TPT.knee[0].y, TPT.knee[0].z, 50, 7, 5, false); clod(13.0, TPT.knee[0].x, TPT.knee[0].y, TPT.knee[0].z, 60, 6, 4, true);
+  for (const h of RAG_HITS) { ragdollJoints(h[0], JT0); puff(h[0], JT0[h[1]].x, JT0[h[1]].z, 5, 1.2, 1, 0.3, 1.3); }
+  puff(13.52, K.land2c.x, K.land2c.z, 14, 2, 1.2, 0.4, 1.6); puff(31.32, K.landC.x, K.landC.z, 16, 2.2, 1.4, 0.4, 1.8); puff(32.02, K.rollEndC.x, K.rollEndC.z, 10, 1.5, 1, 0.3, 1.3);
+  for (const im of IMPACTS) puff(im.t, im.p.x, im.p.z, 6, 2.2 * Math.cbrt(im.m) + 0.6, 1.5, 0.8, 2.6 * Math.cbrt(im.m) + 0.6);
+  for (let t = 18.6; t < 19.25; t += 0.07) { titanBody(t, TPT); puff(t, TPT.fist[0].x, TPT.fist[0].z, 7, 3, 1.5, 0.8, 2.4); clod(t, TPT.fist[0].x, 0.3, TPT.fist[0].z, 8, 4, 3, true); }
+  // strike sparks: thrown along the blade's direction of travel, ballistic from the strike time
+  [[5.0, 0], [12.0, 1], [27.0, 2], [29.5, 2]].forEach((ev) => {
+    evaluate(ev[0], St);
+    const W = St.wp[ev[1]], sp0 = St.vel.length();
+    _d1.subVectors(W, St.J[4]).normalize().multiplyScalar(0.6 * sp0).add(St.vel).normalize();
+    for (let i = 0; i < 90; i++) {
+      const sp = 7 + 19 * rs();
+      spark.push({ t: ev[0], x: W.x, y: W.y, z: W.z, vx: _d1.x * sp + (rs() - 0.5) * 12, vy: _d1.y * sp + (rs() - 0.5) * 12, vz: _d1.z * sp + (rs() - 0.5) * 12,
+        life: 0.5 + 0.4 * rs(), s0: 0.05 + 0.06 * rs(), s1: 0, spin: 0, tg: 0, r: 1.6 + rs(), g: 1.1, b: 0.5 });
+    }
+  });
+  const soft = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }, false);
+  const hard = canvasTex(64, 64, (c) => { c.fillStyle = 'rgba(255,255,255,1)'; c.beginPath(); c.arc(32, 32, 29, 0, TAU); c.fill(); }, false);
+  R.dust = makeBurst('DUST', dust, soft, false); R.spark = makeBurst('SPARK', spark, soft, true); R.solid = makeBurst('SOLID', solid, hard, false);
+}
+
+/* ---- post pass (radial chromatic aberration with trauma) ---- */
+function buildPost() {
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const params = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false };
+  R.RT = renderer.capabilities.isWebGL2 ? new THREE.WebGLMultisampleRenderTarget(sz.x, sz.y, params) : new THREE.WebGLRenderTarget(sz.x, sz.y, params);
+  if (R.RT.isWebGLMultisampleRenderTarget) R.RT.samples = 4;
+  R.RT.texture.encoding = THREE.sRGBEncoding;                 // scene materials encode into the target; the post pass copies as-is
+  R.postMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: R.RT.texture }, uCa: { value: 0 }, uRes: { value: sz } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform float uCa; uniform vec2 uRes;
+      varying vec2 vUv;
+      void main() {
+        vec2 off = (vUv - 0.5) * 2.0 * uCa / uRes;          // zero at the centre, uCa pixels at the frame corner
+        float r = texture2D(tDiffuse, vUv + off).r;
+        float g = texture2D(tDiffuse, vUv).g;
+        float b = texture2D(tDiffuse, vUv - off).b;
+        gl_FragColor = vec4(r, g, b, 1.0);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  R.postScene = new THREE.Scene(); R.postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), R.postMat));
+  R.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+}
+
+/* ---- world-anchored HUD (orthographic pass; digits from a glyph atlas) ---- */
+const DAMAGE = [[5.0, 400, 0], [12.0, 600, 1], [27.0, 500, 2], [29.5, 500, 2]];
+function buildHUD() {
+  const W = window.innerWidth, H = window.innerHeight;
+  R.hudScene = new THREE.Scene(); R.hudW = W; R.hudH = H;
+  R.hudCam = new THREE.OrthographicCamera(0, W, H, 0, -10, 10);      // x right, y down (screen pixels)
+  R.qGeo = new THREE.PlaneGeometry(1, 1);
+  const hm = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+  const add = (m, order) => { m.frustumCulled = false; m.renderOrder = order; R.hudScene.add(m); return m; };
+  const q = (c, o, order) => add(new THREE.Mesh(R.qGeo, hm(c, o)), order);
+  const h = R.hud = {};
+  h.hbBg = q(0x0c1014, 0.6, 1); h.hbTrail = q(0xffb070, 0.5, 2); h.hbFill = q(0xff5a24, 0.95, 2);
+  h.sbBg = q(0x0c1014, 0.55, 1); h.sbFill = q(0x6fb8ff, 0.85, 2);
+  h.brMatDim = hm(0xffc890, 0.4); h.brMatOn = hm(0xfff2e0, 0.95);
+  h.br = [0, 1, 2].map(() => [0, 1, 2, 3, 4, 5, 6, 7].map(() => add(new THREE.Mesh(R.qGeo, h.brMatDim), 3)));
+  const ag = new THREE.BufferGeometry();
+  ag.setAttribute('position', new THREE.Float32BufferAttribute([0.5, 0, 0, -0.3, 0.34, 0, -0.3, -0.34, 0], 3));
+  h.arrow = add(new THREE.Mesh(ag, hm(0xffb060, 0.9)), 4); h.arrowTail = q(0xffb060, 0.7, 4);
+  const atlas = canvasTex(512, 64, (c) => {                        // glyph atlas: digits only
+    c.clearRect(0, 0, 512, 64);
+    c.font = 'bold 50px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 7; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.fillStyle = '#ffffff';
+    for (let i = 0; i < 10; i++) { const x = i * 51 + 25; c.strokeText(String(i), x, 33); c.fillText(String(i), x, 33); }
+  }, true);
+  h.digitTex = [];
+  for (let i = 0; i < 10; i++) {
+    const t = atlas.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(48 / 512, 1); t.offset.set((i * 51 + 1) / 512, 0);
+    h.digitTex.push(t);
+  }
+  h.digits = DAMAGE.map(() => [0, 1, 2].map(() => {
+    const m = add(new THREE.Mesh(R.qGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false })), 5);
+    m.visible = false; return m;
+  }));
+}
+const _pv = new V3();
+function toScreen(p, out) {                                      // CSS pixels; out.z > 1 when behind the camera
+  _pv.copy(p).project(camera);
+  out.x = (_pv.x + 1) * 0.5 * R.hudW; out.y = (1 - _pv.y) * 0.5 * R.hudH; out.z = _pv.z;
+  return out;
+}
+const _sc1 = new V3(), _sc2 = new V3();
+function hudData(simTime) {
+  const h = R.hud, W = R.hudW, H = R.hudH, s = clamp(H / 1080, 0.6, 1.3), dock = H - 90;
+  const place = (m, x, y, w, hh, vis) => { m.visible = vis; if (vis) { m.position.set(x, H - y, 0); m.scale.set(w, hh, 1); } };   // y is measured down from the top edge
+  const bw = Math.min(560 * s, W * 0.46), bh = 12 * s, cx = W / 2, cy = 0.045 * H;
+  const hf = S.health / 2000, ht = S.healthTrail / 2000;
+  place(h.hbBg, cx, cy, bw + 4 * s, bh + 4 * s, true);
+  place(h.hbTrail, cx + bw * (1 - ht) / 2, cy, bw * ht, bh, true);
+  place(h.hbFill, cx + bw * (1 - hf) / 2, cy, bw * hf, bh, hf > 0);
+  const sg = S.stagger / 100, sh = 5 * s, sy = cy + bh / 2 + 2 * s + 8 * s + sh / 2, alive = simTime < 29.5 ? 1 : 1 - smooth((simTime - 29.5) / 1.0);
+  place(h.sbBg, cx, sy, bw + 4 * s, sh + 4 * s, alive > 0.01);
+  h.sbFill.material.opacity = ((simTime >= 12.0 && simTime < 16.0) ? 0.55 + 0.4 * Math.sin(simTime * 9) : 0.85) * alive;
+  place(h.sbFill, cx + bw * (1 - sg) / 2, sy, bw * sg, sh, sg > 0.001 && alive > 0.01);
+  const show = simTime > 0;                                      // only the bars during the countdown: the centre stays clear
+  // weak-point brackets
+  for (let i = 0; i < 3; i++) {
+    const ok = show && S.wpExposed[i] && !S.wpBroken[i];
+    toScreen(S.wp[i], _sc1);
+    const dist = camera.position.distanceTo(S.wp[i]);
+    const szz = clamp(700 * s / dist, 16 * s, 60 * s);
+    const vis = ok && _sc1.z <= 1 && dist > 1.5;
+    for (let k = 0; k < 8; k++) h.br[i][k].visible = vis;
+    if (!vis) continue;
+    const px = _sc1.x, py = Math.min(_sc1.y, dock - szz - 8 * s), len = szz * 0.5, th = Math.max(2, 2 * s), mat = S.currentWp === i ? h.brMatOn : h.brMatDim;
+    for (let c = 0; c < 4; c++) {
+      const sx = c & 1 ? 1 : -1, sy2 = c & 2 ? 1 : -1, kx = px + sx * szz, ky = py + sy2 * szz;
+      h.br[i][c * 2].material = mat; h.br[i][c * 2 + 1].material = mat;
+      place(h.br[i][c * 2], kx - sx * len / 2, ky, len, th, true);
+      place(h.br[i][c * 2 + 1], kx, ky - sy2 * len / 2, th, len, true);
+    }
+  }
+  // off-screen threat arrow
+  let threat = null, tpos = null;
+  const outside = (p, o) => toScreen(p, o).z > 1 || Math.abs(_pv.x) > 1 || Math.abs(_pv.y) > 1;
+  if (show) {
+    if (simTime >= 6.0 && simTime < 7.5 && outside(S.titan.fist[1], _sc2)) { threat = _sc2; tpos = S.titan.fist[1]; }
+    else if (simTime >= 17.0 && simTime < 19.3 && outside(S.titan.fist[0], _sc2)) { threat = _sc2; tpos = S.titan.fist[0]; }
+    else if (outside(S.titan.chest, _sc2)) { threat = _sc2; tpos = S.titan.chest; }
+  }
+  h.arrow.visible = h.arrowTail.visible = !!threat;
+  if (threat) {
+    let dx = _pv.x, dy = -_pv.y;
+    if (_pv.z > 1 || (Math.abs(dx) + Math.abs(dy)) < 1e-4) { dx = -dx; dy = -dy; }
+    if (Math.abs(dx) + Math.abs(dy) < 1e-4) dx = 1;
+    const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+    const ins = 26 * s, hx = (W - 2 * ins) / 2 / Math.abs(dx || 1e-6), hy = (dock - 2 * ins) / 2 / Math.abs(dy || 1e-6), t = Math.min(hx, hy);
+    const ex = W / 2 + dx * t, ey = dock / 2 + dy * t, hl = 22 * s;
+    h.arrow.position.set(ex, H - ey, 0); h.arrow.scale.setScalar(hl); h.arrow.rotation.z = -Math.atan2(dy, dx);
+    place(h.arrowTail, ex - dx * hl * 1.1, ey - dy * hl * 1.1, hl * 1.0, 3 * s, true);
+    h.arrowTail.rotation.z = -Math.atan2(dy, dx);
+  }
+  // damage numbers: rise 60 px and fade over 0.9 s of simTime, anchored to the weak point
+  DAMAGE.forEach((ev, e) => {
+    const tau = simTime - ev[0], vis = show && tau >= 0 && tau <= 0.9;
+    const str = String(ev[1]), k = 0.75 + 0.5 * (1 - smooth(tau / 0.15));
+    if (vis) toScreen(S.wp[ev[2]], _sc1);
+    for (let d = 0; d < 3; d++) {
+      const m = h.digits[e][d];
+      m.visible = vis && _sc1.z <= 1;
+      if (!m.visible) continue;
+      m.material.map = h.digitTex[+str[d]]; m.material.opacity = (1 - smooth((tau - 0.45) / 0.45)) * 0.95;
+      m.position.set(_sc1.x + (d - 1) * 23 * s * k, H - (Math.min(_sc1.y, dock - 40 * s) - 60 * s * (tau / 0.9)), 0);
+      m.scale.set(22 * s * k, 34 * s * k, 1);
+    }
+  });
+}
+
+/* ---- per-frame scene sync ---- */
+const _cm = new THREE.Matrix4(), _col1 = new THREE.Color();
+function syncScene(simTime) {
+  const mt = S.mt, T = S.titan, fl = flashAt(simTime), tick = Math.floor(simTime * 20);
+  R.sky.position.copy(camera.position);
+  R.skyMat.uniforms.uTime.value = simTime; R.skyMat.uniforms.uFlash.value = fl;
+  R.key.intensity = 2.3 + 3.4 * fl;
+  scene.fog.color.setRGB(0.085 + 0.40 * fl, 0.10 + 0.44 * fl, 0.13 + 0.50 * fl);
+  R.skyMat.uniforms.uFog.value.copy(scene.fog.color);
+  const w = wetnessAt(simTime);                                 // surfaces darken and sharpen as the storm soaks them
+  for (const e of WET) { if (!e[3]) e[3] = e[0].color.clone(); e[0].roughness = lerp(e[1], 0.35, w); e[0].envMapIntensity = lerp(0.25, 1.1, w) * (e[4] === undefined ? 1 : e[4]); e[0].color.copy(e[3]).multiplyScalar(lerp(1, e[2], w)); }
+  R.grassU.uTime.value = mt;
+  R.rainU.uTime.value = mt; R.rainU.uCam.value.copy(camera.position);
+  R.splashU.uTime.value = mt; R.splashU.uCam.value.copy(camera.position);
+  const sh = R.splashH.array, cpx = camera.position.x, cpz = camera.position.z;
+  for (let i = 0; i < sh.length; i++) sh[i] = terrainH(cpx + (R.splashOff[i * 2] - 0.5) * 26, cpz + (R.splashOff[i * 2 + 1] - 0.5) * 26);
+  R.splashH.needsUpdate = true;
+  // boulders
+  const bp = S.bpos, bq = S.bquat;
+  for (let k = 0; k < 4; k++) {
+    const m = R.rockMeshes[k], l = R.rockLists[k];
+    for (let j = 0; j < l.length; j++) {
+      const i4 = l[j] * 4;
+      _q4.set(bq[i4], bq[i4 + 1], bq[i4 + 2], bq[i4 + 3]);
+      _m4.compose(_w1.set(bp[i4], bp[i4 + 1], bp[i4 + 2]), _q4, _w2.setScalar(bp[i4 + 3]));
+      m.setMatrixAt(j, _m4);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  }
+  for (let b = 0; b < NB; b++) {                                 // dark bone cores vanish as their boulders are released
+    const B = T.bone[b], mRel = motionTime(RELEASE_T[b]);
+    let k = mt >= mRel ? 1 - smooth((mt - mRel) / 0.3) : 1;
+    if (k < 0.001) { _m4.makeScale(0, 0, 0); R.cores.setMatrixAt(b, _m4); continue; }
+    _w1.copy(B.a).add(B.b).multiplyScalar(0.5); _w2.subVectors(B.b, B.a);
+    const len = _w2.length(); _q4.setFromUnitVectors(UP, _w2.multiplyScalar(1 / (len || 1e-6)));
+    _m4.compose(_w1, _q4, _w3.set(CORE_R[b] * k, len, CORE_R[b] * k));
+    R.cores.setMatrixAt(b, _m4);
+  }
+  R.cores.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < 3; i++) {                                  // weak points: amber, white flash on a hit, dark when broken
+    const m = R.wpMesh[i], s = R.wpHalo[i], broken = S.wpBroken[i], f2 = S.wpFlash[i], amp = S.wpAmp[i];
+    m.position.copy(S.wp[i]); s.position.copy(S.wp[i]);
+    if (broken) m.material.color.setRGB(0.02, 0.015, 0.012);
+    else { const p = 0.85 + 0.25 * Math.sin(mt * 5.3 + i * 2.1); m.material.color.setRGB(p, 0.36 * p, 0.04).lerp(_col1.setRGB(4.0, 4.0, 4.0), f2); }
+    s.scale.setScalar(1.6 + 1.2 * amp);
+    s.material.opacity = broken ? 0 : ((S.wpExposed[i] ? 0.5 : 0.12) * (0.5 + 0.5 * amp) + 0.6 * f2);
+    s.material.color.copy(m.material.color);
+  }
+  // binding lightning: jagged arcs regenerated from a hash of floor(simTime*20)
+  const u = R.arcMesh.material.uniforms;
+  u.uTick.value = tick;
+  for (let k = 0; k < ARCS.length; k++) {
+    const a = ARCS[k], A = u.uA.value[k], B = u.uB.value[k], P = u.uP.value[k];
+    const ia = a.a * 4, ib = a.b * 4;
+    if (a.kind === 1) { localToWorld(T.bone[a.bone], a.la.x, a.la.y, a.la.z, A); localToWorld(T.bone[a.bone], a.lb.x, a.lb.y, a.lb.z, B); }
+    else {
+      A.set(bp[ia], bp[ia + 1], bp[ia + 2]); B.set(bp[ib], bp[ib + 1], bp[ib + 2]);
+      _d1.subVectors(B, A).normalize(); A.addScaledVector(_d1, bp[ia + 3] * 0.7); B.addScaledVector(_d1, -bp[ib + 3] * 0.7);
+    }
+    const c = S.charge[a.bone];
+    const vis = a.tier === 0 ? rnd3(k, tick, 7) < Math.min(1, c) : c > 1 && rnd3(k, tick, 7) < (c - 1) / 0.6;   // count and brightness scale with charge
+    P.set(vis ? (0.5 + 0.7 * rnd3(k, tick, 11)) * (0.45 + 0.55 * c) : 0, a.tier === 0 ? (a.kind === 1 ? 0.2 : 0.13) : 0.09, k * 0.618, a.kind === 1 ? 0.12 : 0.14);
+  }
+  camera.updateMatrixWorld(true);
+  _cm.copy(camera.matrixWorldInverse);
+  for (let b = 0; b < NB; b++) {                                 // arcs light nearby boulders and grass (one light per bone)
+    const L = arcU.uArcL.value[b], B2 = T.bone[b];
+    _w1.copy(B2.a).add(B2.b).multiplyScalar(0.5).applyMatrix4(_cm);
+    L.set(_w1.x, _w1.y, _w1.z, S.charge[b] * (0.5 + 0.5 * rnd3(b, tick, 13)));
+  }
+  const ub = R.boltMesh.material.uniforms;
+  ub.uTick.value = tick;
+  R.bolts.forEach((p, k) => {
+    const on = simTime >= p.t && simTime < p.t + 0.25;
+    ub.uA.value[k].copy(p.a); ub.uB.value[k].copy(p.b);
+    ub.uP.value[k].set(on ? (p.main ? 1.6 : 0.8) * (0.7 + 0.3 * rnd3(k, tick, 17)) : 0, p.w, k * 0.37, p.jag);
+  });
+  syncHunter(simTime);
+  syncRopes();
+  const lit = 1 + 2.0 * fl;
+  R.dust.material.uniforms.uTime.value = mt; R.dust.material.uniforms.uLight.value = lit;
+  R.solid.material.uniforms.uTime.value = mt; R.solid.material.uniforms.uLight.value = lit;
+  R.spark.material.uniforms.uTime.value = simTime; R.spark.material.uniforms.uLight.value = lit;
+}
+function renderAt(simTime) {
+  evaluate(simTime, S);
+  cameraAt(simTime, R.aspect, S, CAM);
+  camera.fov = CAM.fov; camera.position.copy(CAM.pos); camera.quaternion.copy(_q);
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  syncScene(simTime);
+  hudData(simTime);
+  renderer.setRenderTarget(R.RT);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  R.postMat.uniforms.uCa.value = 6 * CAM.trauma * CAM.trauma * (R.RT.height / 1080);
+  renderer.render(R.postScene, R.postCam);
+  renderer.autoClear = false;
+  renderer.render(R.hudScene, R.hudCam);
+  renderer.autoClear = true;
+}
+
+
+/* =========================================================================
+   8. Synthesised sound (Web Audio only; own seeded generator 4242)
+   ========================================================================= */
+const Audio = {
+  ctx: null, ok: false, arng: mulberry32(AUDIO_SEED), voices: new Set(), audible: false,
+  init() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = this.ctx = new AC();
+      this.master = ctx.createGain(); this.master.gain.value = 0;                 // silent until PLAYING
+      this.comp = ctx.createDynamicsCompressor();
+      this.comp.threshold.value = -16; this.comp.knee.value = 16; this.comp.ratio.value = 6; this.comp.attack.value = 0.004; this.comp.release.value = 0.22;
+      this.master.connect(this.comp); this.comp.connect(ctx.destination);
+      this.storm = ctx.createGain(); this.titan = ctx.createGain(); this.sfx = ctx.createGain();
+      [this.storm, this.titan, this.sfx].forEach((b) => { b.gain.value = 1; b.connect(this.master); });
+      this.duck = ctx.createGain(); this.duck.gain.value = 1; this.duck.connect(this.storm);   // hit-stop duck on the storm bed
+      const len = ctx.sampleRate * 2, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = this.arng() * 2 - 1; }
+      this.noise = buf;
+      const filt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 1; return b; };
+      const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+      this.loopNoise = () => { const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true; s.start(); return s; };
+      // storm bed: wind (band-passed noise, gusting) and rain (brighter, then duller as wetness rises)
+      this.windBP = filt('bandpass', 400, 0.7); this.windG = gain(0.1);
+      this.loopNoise().connect(this.windBP); this.windBP.connect(this.windG); this.windG.connect(this.duck);
+      this.rainHP = filt('highpass', 1400, 0.7); this.rainLP = filt('lowpass', 7000, 0.7); this.rainG = gain(0.03);
+      this.loopNoise().connect(this.rainHP); this.rainHP.connect(this.rainLP); this.rainLP.connect(this.rainG); this.rainG.connect(this.duck);
+      // titan body: stone-grinding rumble (follows the fastest limb) and electrical crackle-hum (follows charge)
+      this.rumPan = this.pan(this.titan); this.crPan = this.pan(this.titan);
+      this.rumLP = filt('lowpass', 120, 0.8); this.rumG = gain(0.06);
+      this.loopNoise().connect(this.rumLP); this.rumLP.connect(this.rumG); this.rumG.connect(this.rumPan);
+      this.rumOsc = ctx.createOscillator(); this.rumOsc.type = 'sine'; this.rumOsc.frequency.value = 26; this.rumOscG = gain(0.04);
+      this.rumOsc.connect(this.rumOscG); this.rumOscG.connect(this.rumPan); this.rumOsc.start();
+      this.crBP = filt('bandpass', 1500, 1.2); this.crG = gain(0.05);
+      this.loopNoise().connect(this.crBP); this.crBP.connect(this.crG); this.crG.connect(this.crPan);
+      this.crOsc = ctx.createOscillator(); this.crOsc.type = 'sawtooth'; this.crOsc.frequency.value = 90;
+      this.crOscBP = filt('bandpass', 500, 2); this.crOscG = gain(0.01);
+      this.crOsc.connect(this.crOscBP); this.crOscBP.connect(this.crOscG); this.crOscG.connect(this.crPan); this.crOsc.start();
+      // hunter: reel whine (pitch follows speed) and air whoosh
+      this.reelPan = this.pan(this.sfx); this.reelOsc = ctx.createOscillator(); this.reelOsc.type = 'sawtooth'; this.reelOsc.frequency.value = 200;
+      this.reelBP = filt('bandpass', 900, 3); this.reelG = gain(0);
+      this.reelOsc.connect(this.reelBP); this.reelBP.connect(this.reelG); this.reelG.connect(this.reelPan); this.reelOsc.start();
+      this.whPan = this.pan(this.sfx); this.whBP = filt('bandpass', 500, 0.8); this.whG = gain(0);
+      this.loopNoise().connect(this.whBP); this.whBP.connect(this.whG); this.whG.connect(this.whPan);
+      ctx.resume();
+      this.ok = true;
+    } catch (e) { this.ok = false; }
+  },
+  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); },
+  pan(bus) {
+    const p = this.ctx.createPanner();
+    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 12; p.rolloffFactor = 1; p.maxDistance = 2000;
+    p.connect(bus || this.sfx);
+    return p;
+  },
+  setPan(p, v) { if (p.positionX) { p.positionX.value = v.x; p.positionY.value = v.y; p.positionZ.value = v.z; } else p.setPosition(v.x, v.y, v.z); },
+  out(pos, bus) {                                             // gain -> (panner) -> bus, tracked so it can be silenced
+    const g = this.ctx.createGain(); g.gain.value = 0;
+    let tail = g;
+    if (pos) { const p = this.pan(bus); this.setPan(p, pos); g.connect(p); tail = p; } else g.connect(bus || this.sfx);
+    return { g, tail };
+  },
+  env(g, t0, a, peak, d) {
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0005, t0 + a + d);
+  },
+  track(srcs, g, tEnd) {
+    const v = { srcs, g };
+    this.voices.add(v);
+    srcs[srcs.length - 1].onended = () => this.voices.delete(v);
+  },
+  osc(type, f0, f1, a, peak, d, pos, bus) {
+    if (!this.ok) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.005, o = ctx.createOscillator(), { g } = this.out(pos, bus);
+    o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + a + d);
+    o.connect(g); this.env(g, t0, a, peak, d); o.start(t0); o.stop(t0 + a + d + 0.05);
+    this.track([o], g, t0 + a + d);
+  },
+  burst(type, freq, q, a, peak, d, pos, bus, delay) {
+    if (!this.ok) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.005 + (delay || 0), s = ctx.createBufferSource(), { g } = this.out(pos, bus);
+    s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.9 + 0.2 * this.arng();
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    s.connect(f); f.connect(g); this.env(g, t0, a, peak, d); s.start(t0); s.stop(t0 + a + d + 0.05);
+    this.track([s], g, t0 + a + d);
+  },
+  stopAll() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime;
+    for (const v of this.voices) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.008); v.srcs.forEach((s) => { try { s.stop(t + 0.06); } catch (e) { /* already stopped */ } }); }
+    this.voices.clear();
+  },
+  /* one-shots */
+  footfall(p, k) { this.osc('sine', 52, 30, 0.005, 0.5 * k, 0.28, p); this.burst('lowpass', 380, 0.7, 0.002, 0.26 * k, 0.14, p); },
+  slam(p) { this.osc('sine', 40, 22, 0.006, 0.95, 0.7, p); this.burst('lowpass', 900, 0.7, 0.003, 0.5, 0.45, p); this.burst('highpass', 2200, 1, 0.01, 0.12, 0.35, p); },
+  knee(p) { this.osc('sine', 44, 24, 0.006, 0.8, 0.55, p); this.burst('lowpass', 700, 0.7, 0.003, 0.38, 0.35, p); },
+  tetherFire(p) { this.burst('highpass', 2600, 2, 0.004, 0.34, 0.07, p); this.osc('square', 1700, 380, 0.004, 0.1, 0.05, p); },
+  tetherAttach(p) { this.osc('sine', 3300, 3200, 0.004, 0.12, 0.09, p); this.osc('sine', 4900, 4800, 0.004, 0.07, 0.06, p); },
+  tetherRelease(p) { this.burst('highpass', 1400, 1.5, 0.01, 0.14, 0.12, p); },
+  strike(i, p) {                                               // bright metallic impact + ring, higher with each strike
+    const b = 1500 * (1 + 0.12 * i);
+    this.osc('triangle', b, b * 0.9, 0.002, 0.3, 0.25, p); this.osc('sine', b * 1.5, b * 1.4, 0.002, 0.18, 0.18, p);
+    this.osc('sine', 2093 * (1 + 0.1 * i), 2093 * (1 + 0.1 * i), 0.002, 0.14, 0.6, p); this.burst('highpass', 4000, 1, 0.002, 0.2, 0.03, p);
+  },
+  bodyHit(p) { this.osc('sine', 90, 50, 0.003, 0.6, 0.22, p); this.burst('lowpass', 900, 0.8, 0.003, 0.3, 0.12, p); },
+  thud(k, p) { this.osc('sine', 70, 45, 0.003, 0.2 * k, 0.1, p); this.burst('lowpass', 500, 0.8, 0.002, 0.1 * k, 0.07, p); },
+  sweep(p) { this.burst('bandpass', 260, 1, 0.25, 0.35, 0.6, p); },
+  thunder(dist) {
+    const k = 1 / (1 + dist / 150), dl = dist / 340;           // rumble arrives at 340 m/s
+    this.burst('highpass', 1800, 0.8, 0.005, 0.5 * k, 0.09, null, this.sfx, dl);
+    this.burst('lowpass', 120, 0.7, 0.05, 0.9 * k, 2.6, null, this.sfx, dl);
+    this.osc('sine', 48, 30, 0.1, 0.35 * k, 2.4, null);
+  },
+  whine(p) { this.osc('sine', 900, 60, 0.01, 0.12, 0.75, p); this.burst('bandpass', 2400, 4, 0.01, 0.06, 0.5, p); },
+  boulderLand(m, p) { const k = clamp(Math.cbrt(m) / 1.3, 0.4, 1); this.osc('sine', 60, 38, 0.004, 0.25 * k, 0.2, p); this.burst('lowpass', 320, 0.8, 0.003, 0.18 * k, 0.1, p); },
+  /* per frame: every continuous sound follows the simulation state at the current simTime */
+  update(simTime, prev, playing, scrub) {
+    const ctx = this.ctx;
+    if (!ctx || !this.ok) return;
+    const t = ctx.currentTime, audible = playing && !scrub;
+    if (audible !== this.audible) {
+      this.audible = audible;
+      this.master.gain.cancelScheduledValues(t); this.master.gain.setTargetAtTime(audible ? 0.9 : 0, t, 0.012);
+      if (!audible) this.stopAll();
+    }
+    const gust = 0.5 + 0.5 * Math.sin(simTime * 0.37 + 1.3 * Math.sin(simTime * 0.11)), wet = wetnessAt(simTime);
+    this.windBP.frequency.setTargetAtTime(300 + 520 * gust, t, 0.05); this.windG.gain.setTargetAtTime(0.09 + 0.11 * gust, t, 0.05);
+    this.rainLP.frequency.setTargetAtTime(lerp(7500, 3200, wet), t, 0.1); this.rainG.gain.setTargetAtTime(0.03 + 0.03 * wet, t, 0.1);
+    let duck = 1;                                               // storm bed ducks ~12 dB during each hit-stop
+    for (const h of HITSTOPS) if (simTime >= h[0] && simTime < h[0] + h[1]) duck = 0.25;
+    this.duck.gain.setTargetAtTime(duck, t, 0.012);
+    const om = clamp(S.limbOmega / 2.5, 0, 1), c = clamp(S.avgCharge, 0, 1.6);
+    this.rumLP.frequency.setTargetAtTime(80 + 260 * om, t, 0.05); this.rumG.gain.setTargetAtTime(0.06 + 0.5 * om, t, 0.05);
+    this.rumOsc.frequency.setTargetAtTime(24 + 16 * om, t, 0.05); this.rumOscG.gain.setTargetAtTime(0.03 + 0.12 * om, t, 0.05);
+    this.crBP.frequency.setTargetAtTime(1200 + 3200 * c, t, 0.03); this.crG.gain.setTargetAtTime(0.02 + 0.16 * c, t, 0.03);
+    this.crOsc.frequency.setTargetAtTime(70 + 60 * c, t, 0.03); this.crOscG.gain.setTargetAtTime(0.004 + 0.02 * c, t, 0.03);
+    let att = 0;
+    for (let i = 0; i < 3; i++) if (S.ropeActive[i] && S.ropeAlpha[i] > 0.5) att = 1;
+    this.reelOsc.frequency.setTargetAtTime(180 + 9 * S.vH, t, 0.02); this.reelG.gain.setTargetAtTime(att ? 0.012 + 0.0009 * S.vH : 0, t, 0.03);
+    this.whBP.frequency.setTargetAtTime(400 + 30 * S.vH, t, 0.03); this.whG.gain.setTargetAtTime(0.12 * Math.pow(clamp(S.vH / 45, 0, 1), 2), t, 0.03);
+    const L = ctx.listener, f = _w1.set(0, 0, -1).applyQuaternion(camera.quaternion), u = _w2.set(0, 1, 0).applyQuaternion(camera.quaternion), cp = camera.position;
+    if (L.positionX) { L.positionX.value = cp.x; L.positionY.value = cp.y; L.positionZ.value = cp.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; }
+    else { L.setPosition(cp.x, cp.y, cp.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
+    this.setPan(this.rumPan, S.titan.pelvis); this.setPan(this.crPan, S.titan.chest); this.setPan(this.reelPan, S.J[1]); this.setPan(this.whPan, S.J[1]);
+    if (audible && prev !== null && simTime > prev && simTime - prev < 0.5) {   // forward playback carries simTime across an event
+      for (const e of AEV) if (e.t > prev && e.t <= simTime) e.f();
+    }
+  },
+};
+let AEV = [];
+function buildAudioEvents() {
+  const St = makeState(), P = makeTitanPose(), ev = [], at = (t, f) => ev.push({ t, f });
+  const chest = (t) => { evaluate(t, St); return St.J[1].clone(); };
+  for (const [t, side] of FOOTFALLS) { titanBody(t, P); const p = P.ankle[side].clone(); at(t, () => Audio.footfall(p, 1)); }
+  at(3.0, () => Audio.tetherFire(chest(3.0))); at(3.3, () => Audio.tetherAttach(chest(3.3)));
+  DAMAGE.forEach((d, i) => { evaluate(d[0], St); const w = St.wp[d[2]].clone(); at(d[0], () => Audio.strike(i, w)); });
+  at(5.6, () => Audio.tetherRelease(S.wp[0])); at(7.5, () => Audio.slam(SLAM_S));
+  at(9.0, () => Audio.tetherFire(chest(9.0))); at(9.3, () => Audio.tetherAttach(chest(9.3))); at(12.4, () => Audio.tetherRelease(S.wp[1]));
+  titanBody(13.0, P); const kn = P.knee[0].clone(); at(13.0, () => Audio.knee(kn)); at(13.5, () => Audio.thud(1, K.land2c));
+  titanBody(18.5, P); const fp = P.fist[0].clone(); at(18.5, () => Audio.sweep(fp)); at(19.0, () => Audio.bodyHit(K.hitc));
+  for (const h of RAG_HITS) { ragdollJoints(h[0], JT0); const p = JT0[h[1]].clone(); at(h[0], () => Audio.thud(0.25 + 0.5 * h[2], p)); }
+  at(23.5, () => Audio.tetherFire(chest(23.5))); at(23.8, () => Audio.tetherAttach(chest(23.8)));
+  const rel = [[29.7, B_HEAD], [30.2, B_FIR], [30.8, B_CHEST], [31.4, B_SPINE], [32.0, B_PELVIS], [32.6, B_SHL]];
+  for (const [t, b] of rel) { titanPose(motionTime(t), P); const p = P.bone[b].a.clone().lerp(P.bone[b].b, 0.5); at(t, () => Audio.whine(p)); }
+  IMPACTS.slice().sort((a, b) => b.m - a.m).slice(0, 60).forEach((im) => at(im.t, () => Audio.boulderLand(im.m, im.p)));
+  at(31.5, () => Audio.thud(1, K.landC)); at(32.0, () => Audio.thud(0.6, K.rollEndC));
+  BOLTS.forEach((b, i) => { evaluate(b.t, St); cameraAt(b.t, 16 / 9, St, CAM); const d = CAM.pos.distanceTo(b.to); at(b.t, () => Audio.thunder(d)); });
+  AEV = ev.sort((a, b) => a.t - b.t);
+}
+
+/* =========================================================================
+   9. Playback state machine, controls, loop
+   ========================================================================= */
+let state = 'COUNTDOWN', simTime = 0, playbackSpeed = 1, countdownElapsed = 0, holdElapsed = 0, lastNow = -1, scrubbing = false, scrubTimer = 0, booted = false;
+const $ = (id) => document.getElementById(id);
+function showCountdown(n) { const c = $('countdown'); c.textContent = String(n); c.style.display = 'block'; }
+function hideCountdown() { const c = $('countdown'); c.textContent = ''; c.style.display = 'none'; }
+function setIcon(playing) {
+  $('icon-pause').style.display = playing ? '' : 'none';
+  $('icon-play').style.display = playing ? 'none' : '';
+  $('btn-toggle').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+function initControls() {
+  $('btn-toggle').addEventListener('click', () => {
+    Audio.resume();
+    if (state === 'PLAYING') { state = 'PAUSED'; setIcon(false); }
+    else if (state === 'COUNTDOWN' || state === 'REFIRE_HOLD') { hideCountdown(); simTime = 0; $('scrubber').value = '0'; renderAt(0); state = 'PAUSED'; setIcon(false); }
+    else if (state === 'PAUSED') { state = 'PLAYING'; setIcon(true); }
+    else if (state === 'ENDED') { simTime = 0; $('scrubber').value = '0'; hideCountdown(); state = 'PLAYING'; setIcon(true); }
+  });
+  document.querySelectorAll('.speed-pill').forEach((b) => b.addEventListener('click', () => {
+    playbackSpeed = parseFloat(b.dataset.speed);
+    document.querySelectorAll('.speed-pill').forEach((o) => { const on = o === b; o.classList.toggle('is-active', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  }));
+  const sc = $('scrubber');
+  sc.addEventListener('input', () => {
+    simTime = clamp(parseFloat(sc.value), 0, DURATION);
+    hideCountdown(); renderAt(simTime); state = 'PAUSED'; setIcon(false);
+    scrubbing = true; clearTimeout(scrubTimer); scrubTimer = setTimeout(() => { scrubbing = false; }, 150);
+  });
+  $('btn-refire').addEventListener('click', () => {
+    Audio.resume();
+    clearTimeout(scrubTimer); scrubbing = false;
+    hideCountdown(); simTime = 0; sc.value = '0'; renderAt(0);
+    setIcon(true); holdElapsed = 0; state = 'REFIRE_HOLD';
+  });
+  window.addEventListener('pointerdown', () => Audio.resume(), { passive: true });
+  window.addEventListener('keydown', () => Audio.resume());
+  window.addEventListener('resize', () => { onResize(); if (booted && state !== 'PLAYING') renderAt(simTime); });
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (lastNow < 0) { lastNow = now; countdownElapsed = 0; state = 'COUNTDOWN'; showCountdown(3); return; }   // countdown starts on the first rAF after the initial render
+  const dt = Math.min((now - lastNow) / 1000, 0.1);
+  lastNow = now;
+  if (state === 'COUNTDOWN') {                                 // exactly 3.000 s of wall clock, unaffected by the speed selector
+    countdownElapsed += dt;
+    if (countdownElapsed < 1) showCountdown(3); else if (countdownElapsed < 2) showCountdown(2); else if (countdownElapsed < 3) showCountdown(1);
+    else { hideCountdown(); state = 'PLAYING'; }
+  } else if (state === 'REFIRE_HOLD') {                        // silent 1.000 s wall-clock hold
+    holdElapsed += dt;
+    if (holdElapsed >= 1.0) state = 'PLAYING';
+  } else if (state === 'PLAYING') {
+    const prev = simTime;
+    simTime = Math.min(DURATION, simTime + dt * playbackSpeed);
+    if (simTime >= DURATION) { $('scrubber').value = DURATION.toFixed(3); renderAt(DURATION); state = 'ENDED'; setIcon(false); }
+    else { $('scrubber').value = simTime.toFixed(3); renderAt(simTime); Audio.update(simTime, prev, true, false); }
+  }
+  if (state !== 'PLAYING') Audio.update(simTime, null, false, scrubbing);
+}
+function boot() {
+  initSim(); ropeInit();
+  S = makeState();
+  window.BENCH_REPORT.counts.boulders = BOULDERS.length; window.BENCH_REPORT.counts.arcs = ARCS.length;   // known once the world is built
+  buildStage(); buildEnvironment(); buildSky(); buildLights(); buildGround(); buildGrass(); buildRocks(); buildWeakPoints();
+  buildArcs(); buildRain(); buildHunter(); buildRopes(); buildDebris(); buildPost(); buildHUD();
+  initControls();
+  Audio.init();
+  buildAudioEvents();
+  renderAt(0);                                                 // the initial resting scene (simTime = 0.000)
+  booted = true;
+  requestAnimationFrame(frame);
+}
+
+window.BENCH_REPORT = {
+  counts: { grassBlades: 100000, rainStreaks: 20000, boulders: BOULDERS.length, arcs: ARCS.length, ropePoints: ROPE_N * TETHERS.length, ragdollPoints: RAG_N },
+  systems: {            // each value: "full", "simplified" or "missing"
+    titanSkeleton: "full", grass: "full", rainAndWetness: "full", tethers: "full", combatHitStop: "full",
+    ragdollBlend: "full", camera: "full", hud: "full", audio: "full", collapse: "full",
+  },
+  simplifications: [     // one short string per simplified or missing system, saying what was done instead
+    "Skeleton has 16 bones: the brief says 14 but enumerates 16 (pelvis, spine, chest, head + 6 per side); all 16 are built.",
+    "Tether wrap uses magnetic adhesion: Verlet rope points that touch the tethered limb stick to its surface until release; the rest of the rope is a free Verlet chain (gravity, wind, capsule collisions).",
+    "Camera position is exactly as scheduled, but the view axis is turned and the FOV widened (up to 110 deg) whenever that framing would put the hunter or the Titan's chest out of frame (portrait windows; hunter grounded under the Titan in shot 2).",
+    "Boulders are placed non-overlapping in the reference stance and 17 key poses; a worst-case interpenetration of 0.39 m remains between two limb boulders at one key pose.",
+    "The top of the Titan's head is occasionally cropped in shot 2; chest and shoulders stay in frame.",
+    "Around 5.7-6.3 s the scheduled follow camera (9 m behind the hunter, who is then beside the Titan's leg) is itself close to that leg, so leg boulders fill much of the frame.",
+    "Audio is synthesized and ran without errors, but was never listened to: mix, loudness and timbre are unverified.",
+    "measuredFps is the requestAnimationFrame rate over two 8 s windows (simTime 1.5-6.5 and 26-34.6): no frame slower than 33 ms in either. It is capped by the 60 Hz refresh, so the real headroom is not known.",
+    "Tested in Firefox 153 headless only, on an Apple M4 integrated GPU at device pixel ratio 1 (1920x1080 and 1366x635), over HTTP and from file://. Not tested in Chrome, on a discrete GPU, or at device pixel ratio 2.",
+  ],
+  testedInBrowser: true,   // the unmodified file was loaded in a browser during this session (see the last two notes)
+  measuredFps: 60.0,       // measured, not estimated
+};
+try { boot(); } catch (e) { window.BENCH_REPORT.bootError = String((e && e.stack) || e); }
+
+})();
+</script>
+</body>
+</html>
