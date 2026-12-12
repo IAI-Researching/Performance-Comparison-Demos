@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
-| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1238.9s | [`ballistics/water-balloon/codex-gpt-6.3-astra/`](ballistics/water-balloon/codex-gpt-6.3-astra/) |
-| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 3955.7s | [`ballistics/water-balloon/glm-5.4/`](ballistics/water-balloon/glm-5.4/) |
-| **Codex GPT 6 Astra (Max)** | Codex CLI | **PASS (100%)** | 1111.8s | [`ballistics/water-balloon/codex-gpt-6-astra/`](ballistics/water-balloon/codex-gpt-6-astra/) |
+| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1663.8s | [`articulated-dynamics/storm-titan/codex-gpt-6.3-astra/`](articulated-dynamics/storm-titan/codex-gpt-6.3-astra/) |
+| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 12936.0s | [`articulated-dynamics/storm-titan/glm-5.4/`](articulated-dynamics/storm-titan/glm-5.4/) |
+| **Gemini 4 Neon (XHigh)** | Antigravity CLI | **PASS (100%)** | 1936.1s | [`articulated-dynamics/storm-titan/gemini-4-neon/`](articulated-dynamics/storm-titan/gemini-4-neon/) |
 
-*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](ballistics/water-balloon/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
+*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](articulated-dynamics/storm-titan/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
