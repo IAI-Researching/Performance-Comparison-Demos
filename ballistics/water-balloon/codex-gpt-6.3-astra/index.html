@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Balloon in Slow Motion</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #161922 0%, #090a0f 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#countdown {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  pointer-events: none;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+
+#dock {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: 536px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: rgba(15, 17, 23, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+#dock button {
+  font-family: inherit;
+  line-height: 1;
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.dock-sep {
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#btn-refire {
+  width: 78px;
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#btn-refire:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#btn-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  color: #ffffff;
+  cursor: pointer;
+}
+#btn-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.speed-pill {
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.speed-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.speed-pill.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+#scrubber {
+  width: 157px;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+#scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+#scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="countdown" aria-hidden="true">3</div>
+
+<div id="dock" role="toolbar" aria-label="Simulation Controls">
+  <button id="btn-refire" type="button" aria-label="Re-fire" title="Re-fire">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.19"/>
+    </svg>
+    <span>Re-fire</span>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <button id="btn-toggle" type="button" aria-label="Pause" title="Play / Pause">
+    <svg id="icon-pause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1"/>
+      <rect x="14" y="4" width="4" height="16" rx="1"/>
+    </svg>
+    <svg id="icon-play" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="display:none;">
+      <path d="M8 5v14l11-7z"/>
+    </svg>
+  </button>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <div id="speed-group" role="radiogroup" aria-label="Playback Speed">
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.25">0.25×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="0.5">0.5×</button>
+    <button class="speed-pill is-active" type="button" role="radio" aria-checked="true" data-speed="1.0">1.0×</button>
+    <button class="speed-pill" type="button" role="radio" aria-checked="false" data-speed="2.0">2.0×</button>
+  </div>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <input id="scrubber" type="range" min="0" max="8.000" step="0.001" value="0" aria-label="Timeline Scrubber">
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+const DURATION = 8.000;
+const TAU = Math.PI * 2;
+const {sin, cos, sqrt, abs, exp, min, max, pow} = Math;
+const clamp = x => max(0, min(1, x));
+const mix = (a, b, u) => a + (b - a) * u;
+function smooth(a, b, x) {
+  const u = clamp((x-a)/(b-a));
+  return u*u*(3-2*u);
+}
+
+// All random samples are drawn once, in a fixed order, to build the rest state.
+function mulberry32(seed) {
+  return function () {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    x ^= x + Math.imul(x ^ x >>> 7, 61 | x);
+    return ((x ^ x >>> 14) >>> 0) / 4294967296;
+  };
+}
+const random = mulberry32(42);
+const between = (a, b) => mix(a, b, random());
+const signed = () => 2 * random() - 1;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('stage'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setClearColor(0x000000, 0);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
+camera.position.set(0, 0, 12);
+let halfWidth, halfHeight;
+function frameCamera() {
+  const aspect = window.innerWidth / window.innerHeight;
+  halfHeight = max(3.50, 2.55 / aspect);
+  halfWidth = halfHeight * aspect;
+  Object.assign(camera, {left:-halfWidth, right:halfWidth, top:halfHeight, bottom:-halfHeight});
+  camera.updateProjectionMatrix();
+}
+frameCamera();
+
+// The same noise field supplies microfacets, ripples and sheet perforations.
+const bits = new Uint8Array(256*256*4);
+for (let i=0; i<bits.length; i++) bits[i] = random()*256;
+const turbulence = new THREE.DataTexture(bits, 256, 256, THREE.RGBAFormat);
+turbulence.wrapS = turbulence.wrapT = THREE.RepeatWrapping;
+turbulence.magFilter = turbulence.minFilter = THREE.LinearFilter;
+turbulence.needsUpdate = true;
+const uniforms = {
+  t: {value: 0}, field: {value: turbulence}, tip: {value: 0},
+  pixels: {value: 1}, latex: {value: new THREE.Color('#e61c24')}
+};
+const V = (x,y,z=0) => new THREE.Vector3(x,y,z);
+
+function material(vertexShader, fragmentShader, options) {
+  return new THREE.ShaderMaterial(Object.assign({uniforms, vertexShader, fragmentShader}, options));
+}
+function mesh(geo, mat, order=0, parent=scene) {
+  const obj = new THREE.Mesh(geo, mat);
+  obj.frustumCulled = false;
+  obj.renderOrder = order;
+  parent.add(obj);
+  return obj;
+}
+function attribute(geo, name, size, count, dynamic=false) {
+  const att = new THREE.BufferAttribute(new Float32Array(size * count), size);
+  if (dynamic) att.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute(name, att);
+  return att.array;
+}
+
+// A closed ring has no duplicate vertices at the seam, even when it rolls up.
+function grid(nx, ny, closed=true, reverse=false) {
+  const geo = new THREE.BufferGeometry(), count = nx*(ny+1);
+  attribute(geo, 'position', 3, count, true);
+  attribute(geo, 'normal', 3, count, true);
+  const indices = [];
+  for (let y=0; y<ny; y++) {
+    for (let x=0; x<nx-(closed?0:1); x++) {
+      const a = y*nx+x, b=y*nx+(x+1)%nx;
+      if (reverse) indices.push(a,b,a+nx,b,b+nx,a+nx);
+      else indices.push(a,a+nx,b,b,a+nx,b+nx);
+    }
+  }
+  geo.setIndex(indices);
+  return geo;
+}
+function refresh(geo) {
+  geo.attributes.position.needsUpdate = true;
+  geo.computeVertexNormals();
+}
+function put(arr, i, x,y,z) {
+  arr[3*i] = x; arr[3*i+1] = y; arr[3*i+2] = z;
+}
+
+const vertex = `
+  varying vec3 p, n, local;
+  void main() {
+    local = position;
+    p = (modelMatrix*vec4(position,1.)).xyz;
+    n = normalMatrix*normal;
+    gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
+  }
+`;
+// Area light integrals approximated by softened windows in reflection space.
+// Light directions are fixed in camera space for the locked studio shot.
+const studio = `
+  uniform float t, tip;
+  uniform sampler2D field;
+  varying vec3 p, n, local;
+  const vec3 view = vec3(0.,0.,1.);
+  const vec3 key = vec3(-.549,.627,.552);
+  const vec3 cold = vec3(.764,.242,-.598);
+  const vec3 rim = vec3(-.694,.018,-.720);
+  const vec3 ice = vec3(.64,.86,1.);
+  const vec3 rose = vec3(1.,.74,.84);
+  float sat(float x) { return clamp(x,0.,1.); }
+  float sq(float x) {return x*x;}
+  // The shallow optical path immediately around the moving core.
+  float core(vec3 pos) {
+    float u=pos.x-tip;
+    return smoothstep(-.062,.075,u)*(1.-smoothstep(.584,.716,u))
+           *(1.-smoothstep(.029,.196,abs(pos.y+.135)));
+  }
+  vec4 noise4(vec2 xy) {return texture2D(field,xy/256.)-.5;}
+  float lobe(vec3 r, vec3 axis, float power) {
+    return pow(max(0., dot(r,axis)),power);
+  }
+  float boxLight(vec3 r, vec3 dir, vec2 size, float angle, float blur) {
+    vec3 x = normalize(cross(vec3(0.,1.,0.),dir));
+    vec3 y = cross(dir,x);
+    vec2 uv = vec2(dot(r,x),dot(r,y));
+    uv = mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*uv;
+    vec2 q = abs(uv)/size;
+    float d = pow(dot(q*q,q*q),.25);
+    return smoothstep(.15,.60,dot(r,dir))*(1.-smoothstep(1.-blur,1.+blur,d));
+  }
+  vec3 finish(vec3 c) {
+    // Soft shoulder on the brightest reflections.
+    vec3 excess = max(c-.78,0.);
+    return min(c,vec3(.78))+.22*(1.-exp(-excess*4.55));
+  }
+`;
+
+const rubber = material(vertex, studio + `
+  uniform vec3 latex;
+  void main() {
+    vec3 N = normalize(n);
+    if (!gl_FrontFacing) N = -N;
+    vec4 grain = noise4(p.xy*177.+p.z*33.);
+    vec4 fleck = noise4(p.xy*51.+p.z*12.);
+    vec4 broad = noise4(p.xy*4.+p.z);
+    N = normalize(N+grain.xyz*.009+fleck.xyz*.009+broad.xyz*.012);
+    vec3 R = reflect(-view,N);
+    float edge = 1.-sat(N.z);
+    float k = sat(.44+.56*dot(N,key));
+    float stretch = 1.-smoothstep(1.65,2.25,p.y);
+    float soft = exp(-dot((p.xy-vec2(.38,-.87))*vec2(.48,.68),
+                          (p.xy-vec2(.38,-.87))*vec2(.48,.68)));
+    float d = .038 + k*.90 + stretch*(.02+soft*.22) - pow(edge,1.6)*.40;
+    d += .012*broad.x + .016*grain.x;
+    vec3 color = latex*vec3(d,d*d*.83,d*.80);
+    color += vec3(.38,.016,.002)*soft*stretch*(1.-k);
+    color += vec3(.51,.049,.009)*lobe(R,vec3(.19,-.64,-.745),7.);
+    color += vec3(.39,.014,.028)*pow(edge,3.);
+    color += vec3(.26,.020,.035)*lobe(R,rim,3.);
+    color *= gl_FrontFacing ? 1. : .68;
+    float gloss = .72+.5*edge;
+    vec3 spec = vec3(.98,.96,1.)*(.14*lobe(R,key,9.)+.32*lobe(R,key,37.)
+                +1.15*boxLight(R,key,vec2(.19,.125),.18,.23));
+    spec += vec3(1.,.91,.92)*.45*boxLight(R,normalize(vec3(-.69,.45,.53)),vec2(.16,.027),.26,.36);
+    spec += vec3(.97,.78,.88)*(.22*lobe(R,rim,17.)
+                +.84*boxLight(R,rim,vec2(.075,.57),-.08,.33));
+    spec += ice*(.29*lobe(R,cold,11.)+1.6*boxLight(R,cold,vec2(.085,.58),.06,.32));
+    spec += ice*.36*boxLight(R,normalize(vec3(.93,.25,-.36)),vec2(.038,.46),.08,.42);
+    spec += vec3(.22,.19,.20)*lobe(R,normalize(vec3(.12,.84,-.56)),7.);
+    spec += vec3(.67,.60,.76)*pow(edge,5.)*(.25+.75*sat(.53+N.y));
+    color += spec*gloss;
+    gl_FragColor = vec4(finish(color),.967+.033*edge);
+  }
+`, {side:THREE.DoubleSide, transparent:true});
+
+const TOP = 2.20, BOTTOM = -2.18, WIDE = -.50, RADIUS = 1.68;
+const AXIS = -.135;
+function cubic(a,b,da,db,u) {
+  return (2*u+1)*(1-u)*(1-u)*a+u*(1-u)*(1-u)*da+
+         u*u*(3-2*u)*b+u*u*(u-1)*db;
+}
+// Circular lower bowl, tension-dominated shoulder, gathered neck.
+function radius(y) {
+  if (y<WIDE) return sqrt(max(0,RADIUS*RADIUS-(y-WIDE)*(y-WIDE)));
+  if (y<1.60) return cubic(RADIUS,.562,0,-2.36,(y-WIDE)/2.10);
+  return cubic(.562,.052,-.674,-.028,clamp((y-1.60)/.60));
+}
+const CONTACT = radius(AXIS);
+// Radius on the expanded, departing side at 3.800 s.
+const flightDistance = CONTACT + 1.793;
+function projectileX(t) {
+  if (t<=1) return CONTACT + (max(halfWidth+.08,6.31)-CONTACT)*(1-t);
+  if (t<3.8) {
+    const d=t-1, u=d/2.8;
+    return CONTACT - .18*(1-exp(-22*d)) - (flightDistance-.18)*u*(.815+.185*u);
+  }
+  const d=t-3.8;
+  return CONTACT-flightDistance - d*(1.34+d*2.82);
+}
+function indentation(t) {
+  const d=max(0,t-1);
+  return (.188*(1-exp(-22*d))+.125*smooth(0,.149,d))*(1-smooth(.16,.71,d));
+}
+
+// Wound cord and a rolled, folded lip above the knot.
+const fiber = material(vertex, studio+`
+  void main() {
+    vec3 N = normalize(n);
+    float value = .23+.47*max(0.,dot(N,key))+.23*max(0.,dot(N,cold));
+    value += .14*noise4(p.xy*204.).r;
+    gl_FragColor = vec4(vec3(1.,.948,.85)*value+.14*pow(1.-abs(N.z),3.),1.);
+  }
+`);
+function tube(points, width, mat, segments, parent=scene) {
+  const path = new THREE.CatmullRomCurve3(points);
+  return mesh(new THREE.TubeGeometry(path,segments,width,8,false),mat,22,parent);
+}
+for(let j=0; j<3; j++) {
+  const points=[];
+  for (let i=0; i<=340; i++) {
+    const y = 2.265+i*.008, a = i*.55+j*TAU/3;
+    points.push(V(.009*cos(a), y, .009*sin(a)-.018));
+  }
+  points.push(V(0,14,-.018));
+  tube(points, .009, fiber, 460);
+}
+function ringProfile(rows, segments=96) {
+  return new THREE.LatheGeometry(rows.map(pair=>new THREE.Vector2(...pair)), segments);
+}
+function ellipse(x,y,z,rx,ry,rz,angle,mat,parent=scene) {
+  const obj = mesh(new THREE.SphereGeometry(1,36,24),mat,23,parent);
+  obj.position.set(x,y,z);
+  obj.scale.set(rx,ry,rz);
+  obj.rotation.z = angle;
+  return obj;
+}
+const collar = new THREE.Group();
+scene.add(collar);
+collar.position.y = TOP;
+ellipse(0,.041,0, .094,.079,.074,-.27,rubber,collar);
+ellipse(-.003,.067,.027,.063,.084,.061,.65,rubber,collar);
+const lip = mesh(ringProfile([[.031,0],[.035,.07],[.045,.102],[.06,.132],[.083,.165],
+  [.097,.172],[.101,.184],[.097,.194],[.085,.201],[.073,.198],[.066,.19],[.064,.176],
+  [.047,.153],[.027,.105],[.015,.087],[.001,.067]]),rubber,21,collar);
+lip.position.set(-.018,.066,0);
+lip.rotation.set(.23,.03,.48);
+lip.scale.z=.71;
+for(let i=0; i<2; i++) {
+  const loop = mesh(new THREE.TorusGeometry(.070,.010,10,60),fiber,21,collar);
+  loop.scale.y = .83;
+  loop.position.set(0,.012*i,-.003);
+  loop.rotation.set(Math.PI/2+.06,0,-.14);
+}
+tube([V(-.008,.164,0),V(.042,.11,.013),V(.074,.039,.004),V(.068,0,.036),
+      V(.111,-.023,.03),V(.164,-.072,0),V(.184,-.105,0)],.010,fiber,32,collar);
+tube([V(.067,0,.03),V(.076,.028,.026),V(.09,.017,.029),V(.078,-.012,.028),
+      V(.069,-.024,.034),V(.079,-.087,.053)],.009,fiber,28,collar);
+
+const skinNX=192, skinNY=72;
+const skins = [1,-1].map(sign=>{
+  const geo=grid(skinNX,skinNY,true,sign<0);
+  return mesh(geo,rubber,20);
+});
+const angles = Array.from({length:skinNX},(_,i)=>{
+  const a=TAU*i/skinNX;
+  const phi=abs(Math.atan2(sin(a),cos(a)))/Math.PI;
+  return {a, c:cos(a), s:sin(a),
+          delay:.26*phi+.012*sin(7*a)+.009*sin(19*a),
+          rip:.09*sin(5*a)+.034*cos(13*a)+.018*sin(28*a),
+          fringe:.5+.25*cos(11*a)+.13*sin(15*a)+.12*cos(23*a)};
+});
+function updateSkin(t) {
+  const press=indentation(t);
+  const kick=max(0,t-1.45), recoil=smooth(1.37,1.73,t);
+  collar.rotation.z=.085*sin(12*kick)*exp(-2*kick);
+  for(let side=0;side<2;side++) {
+    const sign=side===0?1:-1, obj=skins[side];
+    obj.visible=side===0 || t<3.1;
+    if (!obj.visible) continue;
+    const pos=obj.geometry.attributes.position.array;
+    for (let i=0;i<skinNX;i++) {
+      const {a,c,s,delay,rip,fringe}=angles[i];
+      const torn=smooth(1.103+delay,1.485+.36*delay+.024*fringe,t);
+      const rolling=sin(torn*Math.PI);
+      const collapse=smooth(1.37,1.66,t);
+      const tornY=AXIS+rip*(.35+.65*smooth(1,1.16,t));
+      const curl=sign*(.064+.07*fringe)*rolling;
+      for(let j=0;j<=skinNY;j++) {
+        const u=j/skinNY;
+        const v=side===0?u:sin(u*Math.PI*.5);
+        const q=torn+(1-torn)*v, hem=1-smooth(0,.118,u);
+        const edge=hem*torn;
+        let y=mix(tornY,side===0?TOP:BOTTOM,q);
+        const r=radius(y);
+        const pinch=press*exp(-8.4*(y-AXIS)*(y-AXIS)-2.5*r*r*s*s)*max(c,0);
+        const lap=exp(-pow((u-.029)/.028,2))*rolling;
+        const crinkle=(.058*sin(11*a+q*12)+.030*cos(19*a-q*10)+rip*.43);
+        let rad=r+.002*(1-v)+.057*lap+(hem*.074+crinkle)*rolling*(1-u);
+        rad += (sin(8*a+6*y)*.0034+cos(15*a-y)*.0023)*smooth(1.7,2.15,y);
+        y+=curl*hem+(.067*sin(14*a+q*6)+rip)*rolling*(1-v);
+        let x=rad*c-pinch, z=rad*s;
+        if (side===0) {
+          const fold=recoil*torn;
+          const wave=sin(kick*12+u*2.4)*exp(-1.65*kick);
+          const radFold=(.048+.045*(1-u)*(.5+sin(6*a+u*5))+.014*hem);
+          x=mix(x,radFold*c+(1-u)*(.21*wave-.032),fold);
+          z=mix(z,radFold*s+.025*(1-u)*sin(6*a+u),fold);
+          y-=(.078+.24*fringe*fringe+.08*wave)*(1-u)*fold;
+        } else {
+          const fold=collapse*torn;
+          const fall=max(t-1.52,0);
+          const h=(.175+.064*sin(7*a+u*5)+.034*sin(15*a-u*6))*(1-u);
+          x=mix(x,h*c-.55*fall+.072*sin(u*5+fall*14)*(1-u),fold);
+          z=mix(z,.8*h*s+.078+.51*fall,fold);
+          y+=fold*((.17*fringe+.04*cos(a*4+u*6))*(1-u)-.31*fall-1.78*fall*fall);
+        }
+        put(pos,j*skinNX+i,x,y,z);
+      }
+    }
+    refresh(obj.geometry);
+  }
+}
+
+const copper = material(vertex,studio+`
+  void main() {
+    vec3 N=normalize(n);
+    vec3 R=reflect(-view,N);
+    float u=local.y;
+    float lat=atan(local.x,local.z);
+    vec2 brush=noise4(vec2(u*67.,lat*89.)).xy;
+    float shade=.46+.35*N.y+.081*brush.x+.017*sin(354.*u+brush.y*.8);
+    float groove = smoothstep(.472,.478,u)*(1.-smoothstep(.524,.53,u));
+    vec3 base = mix(vec3(.92,.43,.185),vec3(.95,.63,.28),smoothstep(.34,.48,u));
+    vec3 color=base*(shade+.22*pow(1.-abs(N.z),1.7));
+    color+=base*vec3(1.,.92,.83)*(.48*exp(-sq((R.y-.48)/.33))+
+                                  .62*exp(-sq((R.y+.91)/.22)));
+    color+=vec3(1.,.83,.58)*1.7*exp(-sq((R.y-.64)/.10))*smoothstep(-.5,.24,R.z);
+    color+=vec3(1.,.75,.48)*1.35*lobe(R,key,18.);
+    color+=ice*(.53*lobe(R,rim,8.)+.23*pow(1.-abs(N.z),3.));
+    color+=vec3(.34,.16,.09)*exp(-sq((R.y+.13)/.09));
+    color*=1.-groove*(.33+.11*sin(640.*u+lat*3.));
+    gl_FragColor=vec4(finish(color),1.);
+  }
+`);
+const projectile=mesh(ringProfile([[.002,0],[.012,.004],[.022,.013],[.042,.044],
+  [.065,.091],[.086,.152],[.100,.211],[.108,.27],[.111,.332],[.111,.46],
+  [.109,.468],[.104,.475],[.104,.525],[.111,.532],[.111,.623],
+  [.108,.63],[.098,.642],[.081,.65],[.001,.65]]),copper);
+projectile.rotation.z=-Math.PI*.5;
+projectile.position.y=AXIS;
+
+// A Lagrangian surface. Coordinates on the unstressed drop move with the
+// fluid, including the unstable modes that will open into holes in the sheet.
+const liquidVertex = `
+  attribute vec3 rest;
+  varying vec3 p, n, local;
+  void main() {
+    p=position;
+    local=rest;
+    n=normal;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  }
+`;
+const waterLight = `
+  vec3 reflection(vec3 N) {
+    vec3 r=reflect(-view,N);
+    float f=pow(1.-abs(N.z),2.);
+    vec3 c=ice*(.12*lobe(r,cold,5.)+.32*lobe(r,cold,21.))
+          +rose*(.13*lobe(r,rim,6.)+.19*lobe(r,rim,30.));
+    c+=vec3(.91,.96,1.)*(.14*lobe(r,key,9.)+.38*lobe(r,key,38.)
+      +1.75*boxLight(r,key,vec2(.245,.14),.18,.21));
+    c+=vec3(.84,.93,1.)*(1.9*boxLight(r,cold,vec2(.096,.68),.08,.17)
+      +.55*boxLight(r,normalize(vec3(.94,.14,-.3)),vec2(.035,.53),.04,.19));
+    c+=vec3(.94,.91,1.)*(1.75*boxLight(r,rim,vec2(.098,.61),-.05,.23)
+      +.79*boxLight(r,normalize(vec3(-.91,.13,-.393)),vec2(.047,.45),-.07,.14));
+    c+=vec3(.86,.95,1.)*(.84*boxLight(r,normalize(vec3(-.24,.78,-.63)),vec2(.65,.062),.10,.34)
+         +.74*boxLight(r,normalize(vec3(.24,-.795,-.56)),vec2(.52,.052),-.16,.32)
+         +.28*lobe(r,normalize(vec3(.18,-.84,.51)),15.));
+    return c*(.74+1.4*f)+f*vec3(.24,.32,.39);
+  }
+  vec3 transmission(vec3 N, vec3 rough) {
+    // Approximate the second interface by the opposing tangent to the drop.
+    vec3 T=refract(-view,N,.75019);
+    vec3 D=normalize(view-2.*T.z*T + rough);
+    float edge = 1.-abs(N.z);
+    float glint = .7*exp(-sq((D.y+.58)/.075))+.42*exp(-sq((D.y-.515)/.033));
+    glint+=1.14*exp(-sq((abs(D.x)-.723)/.047))+.66*exp(-sq((D.x+.591)/.026));
+    glint*=.28+.72*edge;
+    return vec3(.71,.88,1.)*(glint+.20*sat(.25-D.y)+.24*pow(edge,1.45));
+  }
+`;
+const liquidFragment = studio + waterLight + `
+  void main() {
+    float opened=smoothstep(1.08,1.76,t);
+    float wake=smoothstep(2.32,4.72,t);
+    float collapse=smoothstep(4.46,6.98,t);
+    float depth=length(local.yz-vec2(-.135,0.));
+    float strike=smoothstep(-.23,.21,local.x-tip);
+    float shock=exp(-depth*depth*1.9)*strike;
+    vec2 coord=local.xy+local.z*vec2(.289,-.41);
+    vec4 swell=noise4(coord*2.5+vec2(-.28,.23)*t);
+    vec4 ripple=noise4(coord*7.3+swell.yz*1.2+vec2(-.41,.31)*t);
+    vec4 small=noise4(coord*18.4+ripple.xw*.86+vec2(.65,.46)*t);
+    vec4 tiny=noise4(coord*53.5+small.zy+vec2(-1.,.7)*t);
+    vec4 spray=noise4(coord*123.8+tiny.wy+t);
+    float veil=swell.w*.54+ripple.z*.28+small.x*.12+tiny.x*.034;
+    float threshold=.464 - 1.18*collapse-.31*shock*wake-.109*abs(local.x)*collapse;
+    threshold+=.067*sin(local.x*8.7+local.z*4.3)*collapse;
+    float dist=threshold-veil;
+    vec2 grad=vec2(dFdx(dist),dFdy(dist));
+    if(dist<0. || p.y< -3.08) discard;
+    float lip=1.-smoothstep(0.,.047,dist);
+    vec3 N=normalize(n);
+    if (!gl_FrontFacing) N=-N;
+    float side=1.-abs(N.z);
+    float energy=.071*opened+.33*shock+.17*wake+.32*collapse+.15*side;
+    vec3 ripples = .93*swell.xyz+.79*ripple.xyz+.54*small.xyz+.31*tiny.xyz+.157*spray.xyz;
+    vec3 back = .13*swell.zwy+.092*ripple.yzw+.055*small.wzy+.028*tiny.xyz;
+    N=normalize(N + energy*ripples+vec3(-normalize(grad+vec2(1.e-6))*lip*1.14,0.));
+    N.z=abs(N.z);
+    float edge=1.-N.z;
+    float border=pow(side,5.);
+    vec3 shine=reflection(N);
+    vec3 through=transmission(N,back*(1.65+1.4*wake)+energy*small.wyx);
+    vec3 c=.82*shine+.77*through;
+    float density=.14+.43*side+.09*wake+.23*collapse;
+    vec3 deep=vec3(.095,.157,.218)+vec3(.053,.071,.088)*swell.z;
+    deep+=vec3(.079,.118,.15)*(.35+.65*N.y);
+    c += deep*density;
+    c += vec3(.61,.79,.91)*(.65*border+.49*lip);
+    float a=sat(density+1.46*c.g+.11*edge);
+    if(!gl_FrontFacing) { a*=.57; c*=.48; }
+    gl_FragColor=vec4(finish(c/max(.01,a)),a*(1.-.55*core(p)));
+  }
+`;
+const fluidNX=208, fluidNY=134;
+const waterGeo=grid(fluidNX,fluidNY);
+const waterBack=mesh(waterGeo,material(liquidVertex,liquidFragment,
+  {side:THREE.BackSide,transparent:true,depthWrite:false}),1);
+const waterFace=mesh(waterGeo,material(liquidVertex,liquidFragment,
+  {side:THREE.FrontSide,transparent:true,depthWrite:false}),10);
+const rest=attribute(waterGeo,'rest',3,fluidNX*(fluidNY+1));
+const samples=[];
+function fluidPoint(y,a) {
+  const r=radius(y)-.008, c=cos(a), s=sin(a);
+  const x=max(.001,r)*c, z=max(.001,r)*s;
+  const h=y-AXIS, d2=h*h+z*z;
+  const d=sqrt(d2+(x-CONTACT)*(x-CONTACT));
+  const phase=7.7*x-4.5*y+5.8*z;
+  const capillary=sin(11*x+5*z-3*y)*cos(10*y-7*z);
+  const mode=sin(6*x-2*z+5*y)*cos(4*z+5*y-2*x);
+  const finger=sin(13*a+3.4*y+sin(4*y))*sin(4.7*y-3*a);
+  return {x,y,z,h,d,c,s,phase,capillary,mode,finger,
+    channel:exp(-d2*2.35), dent:max(0,c)*exp(-8.4*h*h-2.5*z*z),
+    polar:clamp(r/.46),neck:smooth(1.26,2.20,y), base:smooth(-1.64,-2.18,y),
+    bend:sin(3.8*x-2.9*y+3.6*z)*cos(4.6*y-3.8*z),
+    drift: .47*x+.22*sin(4.2*y+2.7*z)*sin(4.6*x-1.2*y)+.044*capillary+.13*finger,
+    lift: .49*Math.tanh(h*3)+.11*capillary+.30*sin(4.2*x+1.4*z)*cos(3.6*y-1.1*x)-.11*finger};
+}
+for(let j=0;j<=fluidNY;j++){
+  const u=j/fluidNY;
+  const y=BOTTOM+(TOP-BOTTOM)*sin(u*Math.PI/2);
+  for(let i=0;i<fluidNX;i++){
+    const pt=fluidPoint(y,TAU*i/fluidNX);
+    put(rest,samples.length,pt.x,pt.y,pt.z);
+    samples.push(pt);
+  }
+}
+function waterState(t) {
+  const free=smooth(1.12,1.71,t);
+  const wake=smooth(2.25,4.6,t);
+  const release=max(0,t-4.38);
+  const age=max(0,t-2.31);
+  return { t,free,wake,release,tip:projectileX(t),dent:indentation(t),
+    neck:.23*smooth(1.34,2.48,t)+wake*.29,
+    swell:smooth(1.19,2.6,t),
+    grow:.011*free+.076*wake+.076*release,
+    fall:.027*age*age+.626*release*release, spread:release*release/(release+.34),
+    ripple:1.7*t, shear:smooth(3.55,5.39,t)};
+}
+function advect(pt,state,pos,i) {
+  const {x,y,z,h,d,c,s,phase,capillary,mode,finger,polar,channel}=pt;
+  const {t,tip,wake,free,release,spread}=state;
+  const shock=d-2.82*(t-1.08);
+  const unconfined=.072+.928*smooth(3.82,4.58,t);
+  const front=smooth(-.18,.18,x-tip)*mix(unconfined,1,smooth(-1.34,-.89,x));
+  const wave=.034*sin(16*shock)*exp(-1.7*shock*shock)*free;
+  const vortices=sin(phase+state.ripple+.36*mode);
+  const corrugation=state.grow*(.57*mode+.49*vortices+.38*capillary+.53*finger);
+  const near=channel*front;
+  const ring=near*(.029*free+.088*wake)*sin(phase*2.1-7*t);
+  const outward=near*(.051*state.swell+.33*wake+.34*state.shear);
+  const rad=polar*(wave+corrugation+ring+outward+.024*free*sin(5*y+2*t)+.09*wake)+state.neck*pt.neck*(.30-.27*smooth(1.94,2.2,y));
+  const stretch=near*(.18*state.swell+.94*wake);
+  const dy=polar*(.04*state.swell*pt.bend + .066*wake*pt.mode)+.044*free*pt.base;
+  const px=x + c*rad-state.dent*pt.dent-.073*wake+spread*pt.drift;
+  const py=y + dy-state.neck*pt.neck-state.fall+stretch*h+spread*pt.lift+
+           polar*(.055*wake+.029*release)*pt.bend+pt.base*min(0,y+1.69)*.18*wake;
+  const pz=z+s*rad+stretch*z+spread*(z*.40+.21*mode-.07*capillary);
+  put(pos,i,px,py,pz);
+}
+function updateBody(state) {
+  waterFace.visible=waterBack.visible=state.t>=1.045 && state.t<7.1;
+  if (!waterFace.visible) return;
+  const pos=waterGeo.attributes.position.array;
+  for(let i=0;i<samples.length;i++) advect(samples[i],state,pos,i);
+  refresh(waterGeo);
+}
+
+// The expanding gas pocket trails the moving core. Each section is aged
+// independently. The mouth vents first, then the column pinches shut.
+const vaporNX=80, vaporNY=104;
+const vaporGeo=grid(vaporNX,vaporNY);
+const vaporUV=attribute(vaporGeo,'rest',3,vaporNX*(vaporNY+1));
+const vapor=mesh(vaporGeo,material(liquidVertex,studio+`
+  void main(){
+    vec3 N=normalize(n);
+    float edge=pow(1.-abs(N.z),1.28);
+    vec4 churn=noise4(12.*local.xy+vec2(-t*2.,0.));
+    vec4 foam=noise4(local.xy*vec2(21.,33.)+churn.xz*1.6);
+    vec4 speck=noise4(local.xy*vec2(56.,77.)+foam.xz*2.2);
+    vec4 bubbles=noise4(local.xy*vec2(175.,154.)+speck.yz*1.4);
+    float layer=churn.x*.46+foam.z*.41+speck.x*.33+.33*bubbles.z;
+    float shade=.44+.25*N.y+.26*layer;
+    float outline=smoothstep(.16,.6,edge+.17*layer);
+    vec3 air=mix(vec3(.035,.088,.136),vec3(.56,.81,.97),shade*.79+edge+.41*layer);
+    float sparkle=pow(sat(layer+.41*outline+.24),3.);
+    air+=vec3(.82,.92,1.)*(sparkle+edge*.55+sq(N.y)*.24);
+    float opacity=.27+.6*outline+.36*layer+.32*sq(N.y);
+    float open=smoothstep(.14,.58,local.x-tip)*(1.-smoothstep(4.25,5.22,t));
+    open*=1.-smoothstep(1.45,1.975,abs(p.x));
+    air+=vec3(.72,.87,.99)*(.25*layer+.14*speck.y+.08);
+    opacity+=.29*(foam.y+bubbles.w)+.116;
+    gl_FragColor=vec4(finish(air),sat(opacity)*open*(1.-.68*core(p)));
+  }`,{side:THREE.DoubleSide,transparent:true,depthWrite:false}),3);
+function cavityRadius(x,t,tip) {
+  const age=max(0,x-tip), expansion=smooth(2.17,2.95,t);
+  const through=smooth(3.75,4.45,t);
+  const width=.085+.038*min(age,2)+expansion*(.345*(1-exp(-age*1.05))+.033*age);
+  const neck=1-.72*smooth(4.04,4.87,t)*exp(-x*x*1.7);
+  return width*neck*smooth(0,.45,age)*(1+.073*sin(7*x-6*t)+.031*cos(11*x+t*3))+
+         through*.033*x*x;
+}
+function updateCavity(t,tip) {
+  vapor.visible=t>1.20&&t<5.22;
+  if (!vapor.visible) return;
+  const pos=vaporGeo.attributes.position.array;
+  const start=max(-2.0,tip+.094), end=1.69+.30*smooth(2.3,3.86,t);
+  const sag=.42*pow(max(t-4.21,0),2);
+  for(let j=0;j<=vaporNY;j++){
+    const x=mix(start,end,j/vaporNY);
+    const radius=cavityRadius(x,t,tip);
+    const offset=.024*sin(x*6.-3*t)+.019*cos(x*9.+t*5.);
+    for(let i=0;i<vaporNX;i++){
+      const a=i*TAU/vaporNX, k=j*vaporNX+i;
+      const r=radius*(1+.049*cos(9*a+6*x-t*5)*sin(8*x-t*2)+.031*sin(7*a-13*x+5*t)+
+                               .029*cos(14*a+15*x-4*t)+.018*sin(29*a-39*x+8*t+cos(8*a+10*x)));
+      put(pos,k,x,AXIS+r*cos(a)+offset-sag,r*sin(a));
+      put(vaporUV,k,x,a*.35,0.);
+    }
+  }
+  vaporGeo.attributes.rest.needsUpdate=true;
+  refresh(vaporGeo);
+}
+
+// The ejecta sheets travel on a cone. Inertia stretches the corrugated rim,
+// leaving ligaments between the holes. The two pressure releases use the
+// same surface model, with different transit times and opening angles.
+const veilShader = studio + waterLight + `
+  void main() {
+    float u=local.x;
+    float opening=local.z;
+    vec2 st=vec2(u,local.y);
+    vec4 large=noise4(st*vec2(4.4,5.2));
+    vec4 med=noise4(st*vec2(9.2,12.4)+large.wy*1.1);
+    vec4 small=noise4(st*vec2(21.2,22.3)+med.zw);
+    vec4 grain=noise4(st*vec2(66.,49.)+small.yz);
+    float mask=large.z*.45+med.x*.25+small.y*.17+grain.x*.065;
+    float dist=.39-mask - .68*smoothstep(.22,1.14,u)-opening;
+    vec2 slope=vec2(dFdx(dist),dFdy(dist));
+    if (dist<0.) discard;
+    float lip=1.-smoothstep(.0,.06,dist);
+    vec3 N=normalize(n);
+    N=normalize(N+.29*large.xyz+.20*med.xyz+.105*small.xyz+.076*grain.xyz
+                -.82*vec3(normalize(slope+vec2(1.e-6)),0.)*lip);
+    if (N.z<0.) N=-N;
+    vec3 c=.74*reflection(N)+transmission(N,med.zwy*.17+small.zwy*.08)*.88;
+    c+=vec3(.12,.2,.28)*(.68+.37*N.y)+vec3(.66,.84,.96)*(.49*lip+.44*pow(1.-N.z,4.));
+    float a=sat(.29+c.g*.87+.18*lip);
+    gl_FragColor=vec4(finish(c/a),a*(1.-.76*core(p)));
+  }
+`;
+const sheetMaterial=material(liquidVertex,veilShader,{side:THREE.DoubleSide,transparent:true,depthWrite:false});
+const jetNX=164, jetNY=48;
+const jets=[1,-1].map(dir=>{
+  const geo=grid(jetNX,jetNY,true,dir<0);
+  const obj=mesh(geo,sheetMaterial,6);
+  const data=attribute(geo,'rest',3,jetNX*(jetNY+1),true);
+  return {dir,obj,data,start:dir>0?2.40:3.80};
+});
+function jetState(dir,t) {
+  const forward=dir<0;
+  const age=max(0,t-(forward?3.80:2.40));
+  const clock=age*(forward?1.49:.85);
+  const ease=1-exp(-clock*1.18);
+  const length=(forward?2.74:1.87)*clock/(1+.38*clock)*
+               (forward ? .39+.61*smooth(0,1.0,age) : 1);
+  return {dir,age,clock,length,ease,
+    origin:(forward?1.71:1.62)+.18*ease, slope:forward ? .329:.43,
+    inner:.115+ease*(forward ? .31:.367),
+    drop:.32*pow(max(0,clock-.56),2)+.36*pow(max(0,t-4.45),2),
+    thinning:.71*smooth(.89,2.52,clock), grow:smooth(0,.14,age)};
+}
+function rib(a,dir) {
+  let phase=dir===1?0:1.43;
+  return {a, c:cos(a),s:sin(a),
+    peak:.13*sin(5*a+phase)+.096*sin(8*a-.46)+.06*cos(13*a+phase)+.073*sin(19*a),
+    spread:.22*sin(5*a+.4)+.12*cos(7*a+phase)+.075*sin(13*a),
+    ruffle:.06*cos(16*a-1)+.033*sin(29*a+phase)};
+}
+function sheetPoint(state,ray,u,pos,k) {
+  const {dir,clock,grow,ease,length,inner}=state;
+  const {a,c,s,peak,spread,ruffle}=ray;
+  const usq=u*u;
+  const bend=sin(a*6+u*4-clock*1.3);
+  const corr=cos(a*9+u*17-clock*2)*sin(u*12+a*3);
+  const distance=length*(u*(1+peak)+.056*bend*u+.021*corr);
+  const r=(inner+length*state.slope*(.42*u+.62*usq)+.042*sin(19*u+5*a+clock))*
+              (1+spread*u+ruffle*sqrt(u)+.12*bend+.057*corr);
+  const z=s*r+ease*.077*cos(9*u-3*a+clock);
+  const x=dir*(state.origin+distance+(.054*corr+ruffle)*ease);
+  const y=AXIS+c*r*grow+ease*.068*sin(8*u+5*a-clock)-state.drop*(.42+.58*usq);
+  put(pos,k,x,y,z*grow);
+}
+for(const jet of jets) {
+  jet.rays=Array.from({length:jetNX},(_,i)=>rib(i*TAU/jetNX,jet.dir));
+}
+function updateJets(t) {
+  for(const jet of jets) {
+    const {obj,dir,data}=jet;
+    const state=jetState(dir,t);
+    obj.visible=state.age>.001 && state.clock<2.58;
+    if (!obj.visible) continue;
+    const pos=obj.geometry.attributes.position.array;
+    for(let i=0;i<jetNX;i++) {
+      const ray=jet.rays[i];
+      for(let j=0;j<=jetNY;j++) {
+        const u=j/jetNY, k=i+j*jetNX;
+        sheetPoint(state,ray,u,pos,k);
+        put(data,k,u,ray.a,state.thinning+.09*ray.peak+.11*sin(7*ray.a+u*4.5));
+      }
+    }
+    obj.geometry.attributes.rest.needsUpdate=true;
+    refresh(obj.geometry);
+  }
+}
+
+// Each particle is a small ellipsoid seen end-on or broadside. The fragment
+// shader resolves a glass rim, reflected softboxes and transmitted light.
+// Subpixel drops integrate into one soft highlight instead of flickering.
+const dropShader = material(`
+  uniform float pixels;
+  attribute vec4 shape;
+  varying vec4 lens;
+  varying vec2 spin;
+  void main() {
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    float stretch=max(1.,shape.z);
+    float span=2.*shape.x*pixels;
+    float focus=smoothstep(1.3,4.,abs(position.z));
+    float radius=max(1.75,span*stretch+1.4+focus*3.);
+    gl_PointSize=radius;
+    lens=vec4(span,abs(shape.y)*min(1.,span*.84),stretch,shape.y<0.?-1.:focus);
+    spin=vec2(cos(shape.w),sin(shape.w));
+  }
+`,`
+  varying vec4 lens;
+  varying vec2 spin;
+  void main() {
+    vec2 uv=2.*gl_PointCoord-1.;
+    uv.y=-uv.y;
+    vec2 a=vec2(dot(uv,spin),dot(uv,vec2(-spin.y,spin.x))*lens.z);
+    float r=length(a);
+    if (r>1.) discard;
+    if (lens.w<0.) {
+      float mist=exp(-3.8*r*r)*(1.-r*r);
+      gl_FragColor=vec4(.63,.83,.98,lens.y*mist);
+      return;
+    }
+    float small=1.-smoothstep(2.,7.,lens.x);
+    float blur=clamp(small*.95+lens.w*.9,0.,1.);
+    float alpha=lens.y*(1.-smoothstep(.87-.71*blur,1.,r));
+    vec2 q=spin*a.x+vec2(-spin.y,spin.x)*a.y;
+    vec3 N=vec3(q,sqrt(max(0.,1.-r*r)));
+    float glint=pow(max(0.,dot(N,vec3(-.353,.435,.828))),34.);
+    float caustic=pow(max(0.,dot(N,vec3(.29,-.66,.70))),23.);
+    float rim=pow(smoothstep(.46,.90,r),1.45);
+    vec3 c=vec3(.094,.171,.25)+vec3(.76,.90,1.)*(.69*rim+1.18*caustic)+vec3(1.75)*glint;
+    c+=vec3(.61,.86,1.)*.89*exp(-pow(abs(q.x-.64)*7.,2.))*(.58+.42*q.y);
+    vec3 dust=vec3(.64,.84,.99)+.54*exp(-6.*r*r);
+    c=mix(c,dust,blur);
+    gl_FragColor=vec4(c,alpha*(1.-.54*lens.w));
+  }
+`,{transparent:true,depthWrite:false});
+function cloud(limit,order) {
+  const geometry=new THREE.BufferGeometry();
+  const position=attribute(geometry,'position',3,limit,true);
+  const shape=attribute(geometry,'shape',4,limit,true);
+  const points=new THREE.Points(geometry,dropShader);
+  points.renderOrder=order;
+  points.frustumCulled=false;
+  scene.add(points);
+  let used=0;
+  return {
+    add(x,y,z,r,a,aspect=1,angle=0) {
+      if (abs(a)<.004 || r<.0001 || y< -halfHeight-.25 || y>halfHeight+.25 ||
+          x< -halfWidth-.25 || x>halfWidth+.25) return;
+      put(position,used,x,y,z);
+      shape[4*used]=r;
+      shape[4*used+1]=a;
+      shape[4*used+2]=aspect;
+      shape[4*used+3]=angle;
+      used++;
+    },
+    commit() {
+      points.visible=used>0;
+      geometry.setDrawRange(0,used);
+      geometry.attributes.position.needsUpdate=true;
+      geometry.attributes.shape.needsUpdate=true;
+      used=0;
+    }
+  };
+}
+const air=cloud(1100,5), spray=cloud(5100,25);
+const airSeeds=[], pearls=[], beadSeeds=[], ejecta=[];
+const temp=new Float64Array(3);
+const FLOOR=-3.07;
+// Trapped air in the body and the much smaller bubbles on the cavity wall.
+for(let i=0;i<277;i++) {
+  const y=between(-2.06,1.85), r=radius(y)*sqrt(random())*.955, a=random()*TAU;
+  airSeeds.push({x:r*cos(a),y,z:r*sin(a),size:.004+pow(random(),4)*.028,
+                 strength:between(.23,.84),drift:signed()});
+}
+for(let i=0;i<760;i++) {
+  const angle=TAU*random();
+  pearls.push({x:between(-2,1.98),c:cos(angle),s:sin(angle),rad:between(.68,1.21),
+    phase:TAU*random(),size:.004+pow(random(),3)*.024,opacity:between(.54,1)});
+}
+function updateAir(state) {
+  const {t,tip,free,wake,spread,fall}=state;
+  if(t>1.1 && t<6.1) {
+    const open=smooth(1.11,1.39,t)*(1-smooth(4.7,6.08,t));
+    for(let i=0;i<airSeeds.length;i++){
+      const b=airSeeds[i];
+      const along=smooth(-.24,.4,b.x-tip);
+      const lift=along*wake*exp(-1.36*b.y*b.y)*b.y;
+      air.add(b.x+.07*sin(t*1.3+b.drift*6)*free+.21*b.x*spread,
+          b.y+lift+b.size*(t-1.1)*2.3-fall+.36*spread*b.drift,b.z,b.size,b.strength*open);
+    }
+    if (t>1.25 && t<5.42) {
+      const foam=smooth(1.25,2.35,t)*(1-smooth(4.35,5.41,t));
+      for(let i=0;i<pearls.length;i++) {
+        const b=pearls[i];
+        const x=b.x+.056*sin(b.phase+t*2.73);
+        if(x<tip+.18) continue;
+        const r=cavityRadius(x,t,tip)*(b.rad+.086*sin(b.phase+3*t));
+        const y=AXIS+r*b.c+.034*sin(b.phase+t*3)-.49*fall;
+        const strength=smooth(.18,.59,x-tip)*(1-smooth(1.62,2.03,abs(x)));
+        air.add(x,y,r*b.s,b.size,b.opacity*foam*strength);
+      }
+    }
+  }
+  air.commit();
+}
+
+function emit(time,x,y,z,vx,vy,vz,r,g,drag,stretch,opacity,life,soft=false) {
+  ejecta.push({time,x,y,z,vx,vy,vz,r,g,drag,stretch,opacity,life,soft,
+    rebound:between(.22,.52),seed:random()});
+}
+// A few drops adhering to the outside of the skin are released by the tear.
+for (let i=0;i<178;i++) {
+  const a=between(.10,Math.PI-.10), y=between(-2.06,1.73);
+  const r=radius(y)+.009, c=cos(a), s=sin(a), size=.003+pow(random(),5)*.023;
+  const time=1.11+.26*(a/Math.PI)+abs(y-AXIS)*.109;
+  const x=c*r,z=s*r;
+  beadSeeds.push({x,y,z,size,time,opacity:between(.10,.42)});
+  emit(time,x,y,z,c*between(.08,1.04)+.22*signed(),.53*signed()+.39*y,
+       s*between(.09,.67),size,.73,.22,.17,between(.39,.91),between(1.44,3.17));
+}
+for(let i=0;i<145;i++){
+  const a=random()*TAU, v=between(.25,1.3);
+  emit(between(1.18,1.55),1.55,AXIS+.13*cos(a),.13*sin(a),between(.14,1.61),
+       cos(a)*v,sin(a)*v,.004+pow(random(),3)*.022,.69,.38,.21,between(.42,.93),between(.91,2.3));
+}
+// Fast cone, denser rim and a dispersed, very fine mist at each opening.
+for(const jet of jets) {
+  const {dir,start}=jet;
+  const exit=dir<0;
+  const count=exit?1475:1180;
+  for(let i=0;i<count;i++) {
+    const a=TAU*random(), c=cos(a), s=sin(a);
+    const fine=i<count*.51, fog=i<count*.082, fast=i<count*.29;
+    const delay=pow(random(),1.64)*(exit ? .87:1.57);
+    const cone=1-exp(-delay*2);
+    const plume=between(.22,1.0);
+    const speed=(exit?4.3:2.76)*(fast?between(.72,1.48):between(.23,1.09));
+    const open=between(.04,.94)*(exit ? .57:.72);
+    const radial=(.27+speed*open)*(1-.37*cone);
+    const init=.095+cone*between(.17,.55);
+    const size= fog?between(.07, .269):fine?between(.003,.012):.007+pow(random(),3.8)*.043;
+    const opacity=fog?between(.014,.069):fine?between(.39,.91):between(.64,1.);
+    const rise=between(-.13,.13);
+    const startX=(exit?1.79:1.58)+cone*plume*(exit?1.14:.92);
+    emit(start+delay,dir*startX,AXIS+c*init+rise,s*init,dir*speed,
+        c*radial+rise*1.6,s*radial,size,between(.63,1.22),between(.17,.54),
+        fog?between(.24,.61):fine?between(.014,.21):between(.015,.31),
+        opacity,between(1.4,3.58),fog);
+  }
+}
+// Sample the moving surface and its first derivative at the detachment time.
+// Subsequent flight is evaluated in closed form, with horizontal drag.
+for(let i=0;i<1540;i++) {
+  const y=between(-2.16,1.99), pt=fluidPoint(y,TAU*random());
+  const early=i<265, large=i>1210;
+  const time=early?between(2.65,4.83):between(4.49,5.92);
+  advect(pt,waterState(time),temp,0);
+  const [x,yy,z]=temp;
+  advect(pt,waterState(time+.002),temp,0);
+  const boost=early?between(.13,.67):between(.21,1.36);
+  const burst=.56+pt.channel;
+  const vX=(temp[0]-x)*500+pt.c*boost*burst;
+  const vY=(temp[1]-yy)*500+signed()*boost+.19*y;
+  const vZ=(temp[2]-z)*500+pt.s*boost;
+  const r=early ? .005+pow(random(),3)*.032:large?between(.028,.086):.005+pow(random(),3)*.044;
+  emit(time,x,yy,z,vX,vY,vZ,r,between(.99,1.57),between(.15,.46),
+       large?between(.18,.66):between(.04,.27),between(.58,1.),between(2.48,4.03));
+}
+// Secondary spray raised at splashdown.
+for(let i=0;i<435;i++) {
+  const x=between(-3.1,3.1), side=x<0?-1:1;
+  emit(between(5.35,7.83)+.07*abs(x),x,FLOOR,between(-.7,.9),
+       side*between(-.7,2.71),between(.57,3.36),signed()*1.64,between(.006,.039),
+       2.34,.66,between(.034,.29),between(.54,.93),between(.83,2.23));
+}
+function updateDrops(t) {
+  if(t<1.72) {
+    for(const b of beadSeeds) if (t<b.time)
+      spray.add(b.x,b.y,b.z,b.size,b.opacity);
+  }
+  for(let i=0;i<ejecta.length;i++) {
+    const b=ejecta[i];
+    const age=t-b.time;
+    if(age<0 || age>b.life) continue;
+    const damping=exp(-age*b.drag);
+    const travel=(1-damping)/b.drag;
+    const x=b.x+b.vx*travel, z=b.z+b.vz*travel;
+    let y=b.y+b.vy*travel-.5*b.g*age*age;
+    let vy=b.vy*damping-b.g*age;
+    let size=b.r;
+    if(y<FLOOR) {
+      if(b.y<=FLOOR || vy>=0 || b.soft) continue;
+      // Solve for impact, then reflect a fraction of the normal momentum.
+      let hit=age;
+      for(let j=0;j<4;j++) {
+        const e=exp(-hit*b.drag);
+        hit-=(b.y+b.vy*(1-e)/b.drag-.5*b.g*hit*hit-FLOOR)/(b.vy*e-hit*b.g);
+      }
+      const tau=age-hit;
+      const speed=b.rebound*(b.g*hit-b.vy*exp(-hit*b.drag));
+      y=FLOOR+speed*tau-1.28*tau*tau;
+      if(y<FLOOR) continue;
+      vy=speed-2.56*tau;
+      size*=.75;
+    }
+    const alpha=b.opacity*smooth(0,b.soft ? .12:.038,age)*(1-smooth(.71*b.life,b.life,age));
+    const vx=b.vx*damping;
+    const stretch=1+min(2.6,b.stretch*sqrt(vx*vx+vy*vy)*(.89+.22*sin(10*age+6*b.seed)));
+    const radius=b.soft?size*(.76+travel*.69):size/sqrt(stretch);
+    spray.add(x,y,z,radius,b.soft?-alpha:alpha,stretch,Math.atan2(vy,vx));
+  }
+  spray.commit();
+}
+
+// Stretching ligaments carry fluid away from the sheets. The periodic
+// modulation of the cross section grows until the necks pinch off.
+const strandMat=material(liquidVertex,studio+waterLight+`
+  void main() {
+    if (p.y< -3.088) discard;
+    vec3 N=normalize(n);
+    if (N.z<0.) N=-N;
+    vec3 c=vec3(.089,.16,.21)+reflection(N)*.76+transmission(N,vec3(0.))*.96;
+    c+=vec3(.65,.84,.95)*(.26*pow(1.-abs(N.z),3.)+.08*N.y);
+    float alpha=clamp(.47+.62*c.g,0.,.965);
+    gl_FragColor=vec4(finish(c/alpha),alpha*local.x*(1.-.78*core(p)));
+  }
+`,{side:THREE.FrontSide,transparent:true,depthWrite:true});
+const strands=[];
+function strand(type,time,life,x,y,z,vx,vy,vz,width,g,bias) {
+  strands.push({type,time,life,x,y,z,vx,vy,vz,width,g,bias,
+    seed:TAU*random(),bends:between(1.2,3.2),waves:between(3.6,6.4),
+    deflect:between(.06,.19),speed:between(.75,1.18)});
+}
+for(const jet of jets) {
+  const {dir,start}=jet;
+  for(let i=0;i<21;i++) {
+    const a=(i+random())*TAU/21;
+    const v=between(.54,1.9);
+    const speed=(dir<0?3.91:2.38)*between(.61,1.08);
+    const delay=between(.012,dir<0 ? .69:1.13);
+    const r=.12+.34*smooth(0,.72,delay);
+    strand(0,start+delay,between(1.06,1.91),dir*(1.62+.19*delay),
+      AXIS+r*cos(a),r*sin(a),dir*speed,v*cos(a),v*sin(a),between(.013,.046),
+      between(.56,.98),signed());
+  }
+}
+for(let i=0;i<54;i++) {
+  const pt=fluidPoint(between(-1.86,1.67),TAU*random());
+  const birth=between(4.14,5.44);
+  advect(pt,waterState(birth),temp,0);
+  const [x,y,z]=temp;
+  strand(1,birth,between(1.3,2.41),x,y,z,pt.c*between(.24,1.57)+.27*signed(),
+    .28*pt.y+between(-.37,.77)-1.22*max(0,birth-4.58),pt.s*between(.42,1.72),
+    between(.028,.095),between(1.3,1.93),signed());
+}
+for(let i=0;i<38;i++) {
+  const side=i%2?1:-1, time=between(5.32,7.66);
+  const x=side*(.35+.57*(time-5.32)+between(.07,1.75));
+  strand(2,time,between(.85,1.92),x,FLOOR,signed(),
+    side*between(.27,2.3),between(1.41,3.6),signed(),between(.018,.061),
+    between(3.1,4.6),signed());
+}
+
+const strandNX=10, strandNY=40, rings=strandNY+1;
+const strandGeo=grid(strandNX,rings*strands.length-1);
+const strandCoverage=attribute(strandGeo,'rest',3,rings*strands.length*strandNX,true);
+const strandIndices=[];
+for(let i=0;i<strands.length;i++) {
+  const stride=strandNX*6, begin=i*rings*stride;
+  for(let k=0;k<strandNY*stride;k++) strandIndices.push(strandGeo.index.array[begin+k]);
+}
+strandGeo.setIndex(strandIndices);
+const sprayThreads=mesh(strandGeo,strandMat,11);
+const spine=new Float64Array(4*rings);
+function growStrand(b,age,data,slot) {
+  const progress=age/b.life;
+  const thickness=b.width*smooth(0,.17,age)*(1-smooth(.69,1.,progress));
+  const pinch=smooth(.21,.90,progress);
+  const stretch=1-exp(-age*2.15);
+  const wave=b.seed+age*b.speed*3.7;
+  for(let j=0;j<rings;j++) {
+    const u=j/strandNY, k=j*4;
+    // Fluid nearer the root was released later and has fallen less.
+    const along=age*mix(.06+.54*progress,1.,u);
+    let travel=(1-exp(-.32*along))/.32, fall=along;
+    let x=b.x+b.vx*travel, y=b.y+b.vy*travel;
+    if (b.type===1) {
+      travel=age*(.5+.50*u);
+      fall=age*(.66+.41*u);
+      x=b.x+travel*b.vx+.22*stretch*b.bias*cos(u*2.2+wave*.31);
+      y=b.y+b.vy*age-stretch*u*.29;
+    } else if(b.type===2) {
+      travel=age*(.21+.79*u);
+      x=b.x+b.vx*travel;
+      fall=age*u;
+      y=b.y+b.vy*fall;
+    }
+    y-=.50*b.g*fall*fall;
+    const shape=stretch*b.deflect*(.14+sin(Math.PI*u));
+    const turn=wave+b.bends*u*3.4;
+    x+=shape*(b.type===0 ? .33:1.3)*sin(turn+.38*cos(2.*turn));
+    y+=shape*(b.type===1 ? .64:1.)*cos(turn-.6);
+    const z=b.z+b.vz*travel+.66*shape*sin(turn+b.seed+1.2);
+    let r=thickness*(.96-.44*u);
+    const modulation=.54*sin(b.waves*u*TAU+wave)+.38*cos(b.waves*u*4.7+wave*1.3);
+    r*=sqrt(max(0,1+(.36+pinch*2.2)*modulation-pinch*.96));
+    r+=thickness*(.54+pinch*.9)*exp(-pow((u-.965)/.038,2));
+    r*=sqrt(smooth(0,.064,u)*smooth(1,.966,u));
+    spine[k]=x; spine[k+1]=y; spine[k+2]=z; spine[k+3]=r;
+  }
+  for(let j=0;j<rings;j++) {
+    const k=4*j, a=max(0,k-4), b=min(rings*4-4,k+4);
+    let dx=spine[b]-spine[a], dy=spine[b+1]-spine[a+1], dz=spine[b+2]-spine[a+2];
+    const size=sqrt(dx*dx+dy*dy+dz*dz)||1;
+    const len=sqrt(dx*dx+dy*dy)||1;
+    const ux=-dy/len, uy=dx/len, vx=-dz*uy/size, vy=dz*ux/size, vz=len/size;
+    for(let i=0;i<strandNX;i++){
+      const angle=TAU*i/strandNX;
+      const cs=cos(angle)*spine[k+3], sn=-sin(angle)*spine[k+3];
+      const index=(slot*rings+j)*strandNX+i;
+      strandCoverage[3*index]=smooth(0,.014,thickness);
+      put(data,index,spine[k]+cs*ux+sn*vx,
+          spine[k+1]+cs*uy+sn*vy,spine[k+2]+sn*vz);
+    }
+  }
+}
+function updateThreads(t) {
+  const pos=strandGeo.attributes.position.array;
+  let count=0;
+  for(const b of strands){
+    const age=t-b.time;
+    if (age>0 && age<b.life) growStrand(b,age,pos,count++);
+  }
+  sprayThreads.visible=count>0;
+  if(!count) return;
+  strandGeo.setDrawRange(0,count*strandNX*strandNY*6);
+  strandGeo.attributes.rest.needsUpdate=true;
+  refresh(strandGeo);
+}
+
+
+// Successive parts of the falling mass strike the lower surface at different
+// times. Each impact drives a widening crown and leaves a shallow wash.
+const poolNX=232, poolNY=24;
+const pool=mesh(grid(poolNX,poolNY,false,true),material(vertex,studio+waterLight+`
+  void main() {
+    vec4 rough=noise4(p.xy*vec2(14.,51.)+vec2(.32,t*2.));
+    vec3 N=normalize(n+rough.xyz*.26);
+    N.z=abs(N.z);
+    vec3 c=reflection(N)*.78+transmission(N,rough.zxy*.15)*.77;
+    c+=vec3(.07,.14,.23)*(.8+N.y*.5);
+    float depth=smoothstep(-3.112,-3.019,p.y);
+    gl_FragColor=vec4(finish(c*(.32+.73*depth)),.86);
+  }
+`,{side:THREE.DoubleSide,transparent:true,depthWrite:true}),8);
+const crownNX=284,crownNY=32;
+const crowns=[
+  [5.17, .06, .63, 1.24, 1.03, 2.16],
+  [5.69,-.52, .45, 1.17, 1.34, 2.57],
+  [6.32, .39, .74, 1.06, 1.04, 2.26],
+  [6.93,-.25, .42, 1.48, .64, 1.82]
+].map(([start,center,radius,speed,height,life],i)=>{
+  const geometry=grid(crownNX,crownNY);
+  return {start,center,radius,speed,height,life,seed:i*4.54,
+    obj:mesh(geometry,sheetMaterial,7),
+    data:attribute(geometry,'rest',3,crownNX*(crownNY+1),true)};
+});
+function updateSplash(t) {
+  const since=t-5.1;
+  pool.visible=since>0;
+  if(pool.visible) {
+    const pos=pool.geometry.attributes.position.array;
+    const size=.17+5.44*(1-exp(-.928*since));
+    const fill=smooth(0,.52,since)*(.74+.26*exp(-pow(since-1.1,2)));
+    for(let i=0;i<poolNX;i++) {
+      const q=i*2/(poolNX-1)-1, x=q*size;
+      const lens=sqrt(max(0,1-q*q));
+      const wave=sin(abs(x)*8.32-3.8*since)*cos(2.66*x-2.75*since);
+      for(let j=0;j<=poolNY;j++) {
+        const u=j/poolNY, a=3.14159*u;
+        const z=1.32*sin(a)*lens;
+        const lobe=sin(7*z+12*x-5*t)*sin(5*x-8*z+.8*t);
+        const chop=.016*cos(25*x+7*z-t*3)+.014*sin(15*z-27*x+2*t);
+        const h=.235+.079*wave+.068*lobe+chop+.066*sin(x*4.26-2*t);
+        const y=FLOOR-.033+lens*fill*u*h;
+        put(pos,j*poolNX+i,x,y,z);
+      }
+    }
+    refresh(pool.geometry);
+  }
+  for(const crown of crowns) {
+    const {obj,start,life,seed,data}=crown;
+    const age=t-start, progress=age/life;
+    obj.visible=progress>0 && progress<1;
+    if(!obj.visible) continue;
+    const pos=obj.geometry.attributes.position.array;
+    const radius=crown.radius+crown.speed*age;
+    const height=crown.height*4*progress*(1-progress);
+    const thin=.68*smooth(.16,.99,progress);
+    for(let i=0;i<crownNX;i++) {
+      const a=i/crownNX*TAU, c=cos(a), s=sin(a);
+      const lobe=.2*sin(6*a+seed)+.13*cos(11*a+1.7*seed)+.09*sin(21*a-seed);
+      const peaks=.34*pow(.5+.5*cos(15*a+seed),3)+.196*pow(.5+.5*sin(24*a),4);
+      const shape=(.54+.39*c*c+lobe+peaks);
+      const reach=.63+.26*cos(7*a)+.19*sin(13*a+seed)+.13*cos(19*a);
+      for(let j=0;j<=crownNY;j++) {
+        const u=j/crownNY, k=j*crownNX+i;
+        const folds=sin(a*12+u*5+seed)*cos(6*u-3*age+seed);
+        const ripples=sin(a*19+u*12-age*3)*cos(a*5-u*8);
+        const r=radius*(.71+lobe*.25)+height*reach*(.68*sqrt(u)+.5*u*u)+.078*folds;
+        const rise=shape*(u*.99+.07*sin(u*3.14))+.059*folds+.028*ripples;
+        put(pos,k,crown.center+r*c,FLOOR+.016+height*max(0,rise),s*r*.62);
+        put(data,k,u*.92,a+seed,thin-.074+.147*sin(a*9+3*u+seed));
+      }
+    }
+    obj.geometry.attributes.rest.needsUpdate=true;
+    refresh(obj.geometry);
+  }
+}
+
+function renderAt(simTime) {
+  const state=waterState(simTime);
+  uniforms.t.value=simTime;
+  uniforms.tip.value=state.tip;
+  uniforms.pixels.value=renderer.domElement.height/(2*halfHeight);
+  projectile.position.x=state.tip;
+  updateSkin(simTime);
+  updateBody(state);
+  updateCavity(simTime,state.tip);
+  updateJets(simTime);
+  updateThreads(simTime);
+  updateSplash(simTime);
+  updateAir(state);
+  updateDrops(simTime);
+  renderer.render(scene,camera);
+}
+
+// Playback uses a wall clock only for the transport. Every render, including
+// an arbitrary seek, evaluates exactly the same function of logical time.
+const COUNTDOWN='COUNTDOWN', PLAYING='PLAYING', PAUSED='PAUSED',
+      REFIRE_HOLD='REFIRE_HOLD', ENDED='ENDED';
+const countdown=document.getElementById('countdown');
+const scrubber=document.getElementById('scrubber');
+const toggle=document.getElementById('btn-toggle');
+const refire=document.getElementById('btn-refire');
+const pauseIcon=document.getElementById('icon-pause');
+const playIcon=document.getElementById('icon-play');
+const pills=document.querySelectorAll('.speed-pill');
+let playbackState=COUNTDOWN, playbackSpeed=1.0, simTime=0;
+let countdownStart=null, holdStart=null, lastFrame=null;
+
+function transition(next) {
+  playbackState=next;
+  const paused=next===PAUSED||next===ENDED;
+  toggle.setAttribute('aria-label',paused?'Play':'Pause');
+  pauseIcon.style.display=paused?'none':'block';
+  playIcon.style.display=paused?'block':'none';
+  if (next!==COUNTDOWN) {
+    countdown.style.display='none';
+    countdown.textContent='';
+    countdownStart=null;
+  }
+  if (next!==REFIRE_HOLD) holdStart=null;
+}
+function resetFrame() {
+  simTime=0;
+  scrubber.value='0';
+  renderAt(0);
+}
+toggle.addEventListener('click',()=>{
+  if (playbackState===PAUSED||playbackState===ENDED) {
+    if (playbackState===ENDED) resetFrame();
+    lastFrame=performance.now();
+    transition(PLAYING);
+  } else {
+    transition(PAUSED);
+  }
+});
+refire.addEventListener('click',()=>{
+  transition(REFIRE_HOLD);
+  holdStart=performance.now();
+  resetFrame();
+});
+for (const pill of pills) {
+  pill.addEventListener('click',()=>{
+    playbackSpeed=parseFloat(pill.dataset.speed);
+    for (const button of pills) {
+      const selected=button===pill;
+      button.classList.toggle('is-active',selected);
+      button.setAttribute('aria-checked',String(selected));
+    }
+  });
+}
+scrubber.addEventListener('input',()=>{
+  transition(PAUSED);
+  simTime=parseFloat(scrubber.value);
+  renderAt(simTime);
+});
+window.addEventListener('resize',()=>{
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  frameCamera();
+  renderAt(simTime);
+});
+
+function frame(now) {
+  if (playbackState===COUNTDOWN) {
+    if (countdownStart===null) countdownStart=now;
+    const countdownElapsed=(now-countdownStart)/1000;
+    if (countdownElapsed<3) {
+      countdown.style.display='block';
+      const numeral=String(3-Math.floor(countdownElapsed));
+      if (countdown.textContent!==numeral) countdown.textContent=numeral;
+    } else {
+      lastFrame=countdownStart+3000;
+      transition(PLAYING);
+    }
+  } else if (playbackState===REFIRE_HOLD) {
+    const holdElapsed=(now-holdStart)/1000;
+    if (holdElapsed>=1) {
+      lastFrame=holdStart+1000;
+      transition(PLAYING);
+    }
+  }
+  if (playbackState===PLAYING) {
+    const dt=max(0,min(.1,(now-lastFrame)/1000));
+    lastFrame=now;
+    simTime=Math.min(DURATION, simTime+dt*playbackSpeed);
+    // Remove only floating-point roundoff at exact scrubber ticks.
+    const tick=Math.round(simTime*1000)/1000;
+    if (abs(simTime-tick)<1e-11) simTime=tick;
+    scrubber.value=simTime.toFixed(3);
+    renderAt(simTime);
+    if (simTime>=DURATION) transition(ENDED);
+  }
+  requestAnimationFrame(frame);
+}
+
+countdown.style.display='block';
+resetFrame();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

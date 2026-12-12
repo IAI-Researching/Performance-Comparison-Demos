@@ -90,6 +90,7 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | MiniMax M3.1 Flash | 23:42 | 3 | Stage C. Attempts 1 and 2 not published (from the run's commit message). |
 | Codex GPT 6.2 Sol | 23:30 | 1 | Full v1.1. Codex CLI 0.169.0. |
 | Codex GPT 6.2 Astra | 05:39 | 1 | Full v1.1. Codex CLI 0.169.0. |
+| Codex GPT 6.3 Astra | 01:44 (2026-12-12) | 1 | Full v1.1. Codex CLI 0.177.3: new runs use the latest harness, so this row differs from the 0.169.0 Codex rows. |
 | Claude Haiku 5.5, Claude Opus 5.5, Claude Sonnet 5.5, ERNIE 5.5 Flash Preview, Qwen 4 Max | 01:56, 04:10, 05:34, 08:53, 20:45 | 1, 1, 1, 1, 1 | Full v1.1. Counts recovered on 2026-11-18 from each run's commit message. |
 
 **Attempts for v1.1 rows of Water Balloon and Prince Rupert's Drop added 2026-11-17** (Water Balloon Claude Sonnet 5.5, both Qwen 4 Max via OpenCode rows and Prince Rupert's Drop Kimi K3.1 Pro have no recorded count; with F1 Claude Fable 5.1, these are the only v1.1 rows without one):
@@ -103,6 +104,7 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | Water Balloon, Codex GPT 6.1 Sol (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Water Balloon, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Water Balloon, Codex GPT 6.2 Astra | 3 | Attempts 1 and 2 failed the countdown check (17/18: the "3" was never shown). Cause is in the deliverable: its lead-in timer uses an unclamped wall clock, which the prompt forbids, so a slow cold start skips "3". Failed attempts are not published. |
+| Water Balloon, Codex GPT 6.3 Astra (Codex CLI 0.177.3) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); same cause as GPT 6.2 Astra, a countdown timed by an unclamped wall clock. Failed attempt not published. |
 | Prince Rupert's Drop, Codex GPT 6.2 Sol | 1 | |
 | Prince Rupert's Drop, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Prince Rupert's Drop, Codex GPT 6.2 Astra | 1 | |
