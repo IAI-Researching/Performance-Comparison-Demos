@@ -115,6 +115,17 @@ Still shared with v1.0: one machine and one user account. Agents can still list 
 
 ---
 
+## Host software change: Node.js (2026-11-29)
+
+Node.js was first installed on the benchmark Mac on 2026-11-29 (version 26.13.1, updated to 26.14.0 on 2026-12-10). It is on the path the sandbox gives every agent. The prompts and evaluators did not change, and the protocol version stays v1.1.
+
+- **Without Node.js:** all 62 published runs from before that date (the last started on 2026-11-28). In 22 of them the log shows the agent looking for Node.js and not finding it.
+- **With Node.js:** the four GPT 6.3 Astra runs (2026-12-12), and any later run.
+
+**Why it matters:** agents can use Node.js to build and test their page before they ship, which may change how long a run takes and what it catches. The size of any effect has not been measured.
+
+**How to read the results:** compare runs across the two groups with caution, above all wall-clock time. This includes GPT 6.3 Astra against GPT 6.2 Astra.
+
 ## v2.0: Isolated, one run per environment (planned)
 
 Goal: every run is physically or virtually separated, so no run can observe or affect another.
