@@ -103,8 +103,8 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | Prince Rupert's Drop, Qwen 4 Max (Qwen Code) | 1 | From the run's commit message ("first attempt"). |
 | Water Balloon, Codex GPT 6.1 Sol (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Water Balloon, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
-| Water Balloon, Codex GPT 6.2 Astra | 3 | Attempts 1 and 2 failed the countdown check (17/18: the "3" was never shown). Cause is in the deliverable: its lead-in timer uses an unclamped wall clock, which the prompt forbids, so a slow cold start skips "3". Failed attempts are not published. |
-| Water Balloon, Codex GPT 6.3 Astra (Codex CLI 0.177.3) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); same cause as GPT 6.2 Astra, a countdown timed by an unclamped wall clock. Failed attempt not published. |
+| Water Balloon, Codex GPT 6.2 Astra | 3 | Attempts 1 and 2 failed the countdown check (17/18: the "3" was never shown). Cause not established. Corrected 2026-12-22: this note used to blame a wall-clock countdown "which the prompt forbids", but the prompt asks for a wall-clock countdown; its 0.1 s frame clamp applies to playback only. A slow first page load may have hidden the "3" from the check. Failed attempts are not published. |
+| Water Balloon, Codex GPT 6.3 Astra (Codex CLI 0.177.3) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); cause not established. Corrected 2026-12-22: this note used to blame the wall-clock countdown, which is what the prompt asks for (see GPT 6.2 Astra above). Failed attempt not published. |
 | Prince Rupert's Drop, Codex GPT 6.2 Sol | 1 | |
 | Prince Rupert's Drop, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Prince Rupert's Drop, Codex GPT 6.2 Astra | 1 | |
