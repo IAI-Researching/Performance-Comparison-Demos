@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
+| **Claude Sonnet 5.6 (Max)** | Claude Code | **PASS (100%)** | 5592.4s | [`articulated-dynamics/storm-titan/claude-sonnet-5.6/`](articulated-dynamics/storm-titan/claude-sonnet-5.6/) |
 | **Claude Opus 5.6 (Max)** | Claude Code | **PASS (100%)** | 6922.1s | [`articulated-dynamics/storm-titan/claude-opus-5.6/`](articulated-dynamics/storm-titan/claude-opus-5.6/) |
 | **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1663.8s | [`articulated-dynamics/storm-titan/codex-gpt-6.3-astra/`](articulated-dynamics/storm-titan/codex-gpt-6.3-astra/) |
-| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 12936.0s | [`articulated-dynamics/storm-titan/glm-5.4/`](articulated-dynamics/storm-titan/glm-5.4/) |
 
 *Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](articulated-dynamics/storm-titan/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
