@@ -92,6 +92,7 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | Codex GPT 6.2 Astra | 05:39 | 1 | Full v1.1. Codex CLI 0.169.0. |
 | Codex GPT 6.3 Astra | 01:44 (2026-12-12) | 1 | Full v1.1. Codex CLI 0.177.3: new runs use the latest harness, so this row differs from the 0.169.0 Codex rows. |
 | Claude Opus 5.6 | 06:08 (2026-12-23) | 1 | Full v1.1. Claude Code 2.1.356. |
+| Claude Sonnet 5.6 | 07:50 (2026-12-23) | 1 | Full v1.1. Claude Code 2.1.356. One account email address was replaced with `[EMAIL_REDACTED]` in the raw log; nothing else in it was changed. |
 | Claude Haiku 5.5, Claude Opus 5.5, Claude Sonnet 5.5, ERNIE 5.5 Flash Preview, Qwen 4 Max | 01:56, 04:10, 05:34, 08:53, 20:45 | 1, 1, 1, 1, 1 | Full v1.1. Counts recovered on 2026-11-18 from each run's commit message. |
 
 **Attempts for v1.1 rows of Water Balloon and Prince Rupert's Drop added 2026-11-17** (Water Balloon Claude Sonnet 5.5, both Qwen 4 Max via OpenCode rows and Prince Rupert's Drop Kimi K3.1 Pro have no recorded count; with F1 Claude Fable 5.1, these are the only v1.1 rows without one):
