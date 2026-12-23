@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
-| **Claude Sonnet 5.6 (Max)** | Claude Code | **PASS (100%)** | 1945.0s | [`ballistics/water-balloon/claude-sonnet-5.6/`](ballistics/water-balloon/claude-sonnet-5.6/) |
-| **Claude Opus 5.6 (Max)** | Claude Code | **PASS (100%)** | 3614.4s | [`ballistics/water-balloon/claude-opus-5.6/`](ballistics/water-balloon/claude-opus-5.6/) |
-| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1238.9s | [`ballistics/water-balloon/codex-gpt-6.3-astra/`](ballistics/water-balloon/codex-gpt-6.3-astra/) |
+| **Claude Opus 5.6 (Max)** | Claude Code | **PASS (100%)** | 6115.8s | [`vehicle-dynamics/f1-night-duel/claude-opus-5.6/`](vehicle-dynamics/f1-night-duel/claude-opus-5.6/) |
+| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1507.1s | [`vehicle-dynamics/f1-night-duel/codex-gpt-6.3-astra/`](vehicle-dynamics/f1-night-duel/codex-gpt-6.3-astra/) |
+| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 16365.5s | [`vehicle-dynamics/f1-night-duel/glm-5.4/`](vehicle-dynamics/f1-night-duel/glm-5.4/) |
 
-*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](ballistics/water-balloon/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
+*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](vehicle-dynamics/f1-night-duel/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
