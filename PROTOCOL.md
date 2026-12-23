@@ -103,9 +103,9 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | Prince Rupert's Drop, Qwen 4 Max (Qwen Code) | 1 | From the run's commit message ("first attempt"). |
 | Water Balloon, Codex GPT 6.1 Sol (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 | Water Balloon, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
-| Water Balloon, Codex GPT 6.2 Astra | 3 | Attempts 1 and 2 failed the countdown check (17/18: the "3" was never shown). Cause not established. Corrected 2026-12-22: this note used to blame a wall-clock countdown "which the prompt forbids", but the prompt asks for a wall-clock countdown; its 0.1 s frame clamp applies to playback only. A slow first page load may have hidden the "3" from the check. Failed attempts are not published. |
-| Water Balloon, Codex GPT 6.3 Astra (Codex CLI 0.177.3) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); cause not established. Corrected 2026-12-22: this note used to blame the wall-clock countdown, which is what the prompt asks for (see GPT 6.2 Astra above). Failed attempt not published. |
-| Water Balloon, Claude Opus 5.6 (Claude Code 2.1.356) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); cause not established. The same page passed that check in four later re-checks, which do not count as the official result. Failed attempt not published. |
+| Water Balloon, Codex GPT 6.2 Astra | 3 | Attempts 1 and 2 failed the countdown check (17/18: the "3" was never shown). Cause not established. Corrected 2026-12-22: this note used to blame a wall-clock countdown "which the prompt forbids", but the prompt asks for a wall-clock countdown; its 0.1 s frame clamp applies to playback only. Probably the first-load effect described under "Grader change" below; the failed pages were not kept, so this cannot be tested. Failed attempts are not published. |
+| Water Balloon, Codex GPT 6.3 Astra (Codex CLI 0.177.3) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); cause: the first-load effect described under "Grader change" below. Corrected 2026-12-22 and 2026-12-23: this note used to blame the wall-clock countdown, which is what the prompt asks for. Failed attempt not published. |
+| Water Balloon, Claude Opus 5.6 (Claude Code 2.1.356) | 2 | Attempt 1 failed the countdown check (17/18: the "3" was never shown); cause: the first-load effect described under "Grader change" below. The same page passed later re-checks, which do not count as the official result. Failed attempt not published. |
 | Water Balloon, Claude Sonnet 5.6 (Claude Code 2.1.356) | 1 | |
 | Prince Rupert's Drop, Codex GPT 6.2 Sol | 1 | |
 | Prince Rupert's Drop, Codex GPT 6 Astra (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
@@ -127,6 +127,18 @@ Node.js was first installed on the benchmark Mac on 2026-11-29 (version 26.13.1,
 **Why it matters:** agents can use Node.js to build and test their page before they ship, which may change how long a run takes and what it catches. The size of any effect has not been measured.
 
 **How to read the results:** compare runs across the two groups with caution, above all wall-clock time. This includes GPT 6.3 Astra against GPT 6.2 Astra.
+
+## Grader change: unscored first load (2026-12-23)
+
+From 2026-12-23 the runtime grader loads each page once without scoring it, playing the scene through at 2x speed, and then grades a second load in a fresh browser. This applies to all four tests. The prompts, the checks and their thresholds did not change, and the protocol version stays v1.1. Each run's `metrics.json` records the grader's hash (`runtime_verifier_sha256`).
+
+**Why:** the first time a page loads, it can freeze for about a second while the Mac compiles its graphics shaders. Many pages time the countdown from a moment before that freeze, so part of the countdown is already used up when the scene appears. This is a small bug in the page, but whether it failed the countdown check depended on how long the freeze lasted.
+
+- **Reproduced:** with a forced first load, the failed GPT 6.3 Astra and Claude Opus 5.6 pages missed the "3" in 6 of 6 loads.
+- **Published pages could be affected too:** under the earlier grader, one forced first load of each of the 22 published Water Balloon pages gave 19 passes. Claude Sonnet 5.5, Claude Opus 5.5 and GPT 6.1 Sol missed the "3". Three pages were loaded at a time, which may have lengthened the freezes.
+- **After the change:** all 22 published Water Balloon pages pass, and pages altered to skip or hide the "3" still fail.
+
+**What it means for the results:** published results and attempt counts stay as they were. Attempts that failed under the earlier grader are not swapped in, because that would mean choosing between two finished builds after the fact. The grader no longer catches a countdown shortened by a first-load freeze.
 
 ## v2.0: Isolated, one run per environment (planned)
 
