@@ -67,8 +67,8 @@ Each benchmark test directory (e.g. [`ballistics/water-balloon/`](ballistics/wat
 
 | Model | Developer Harness | Verification | Wall-Clock | Deliverable |
 | :--- | :--- | :---: | :---: | :---: |
-| **Claude Sonnet 5.6 (Max)** | Claude Code | **PASS (100%)** | 5016.2s | [`vehicle-dynamics/f1-night-duel/claude-sonnet-5.6/`](vehicle-dynamics/f1-night-duel/claude-sonnet-5.6/) |
-| **Claude Opus 5.6 (Max)** | Claude Code | **PASS (100%)** | 6115.8s | [`vehicle-dynamics/f1-night-duel/claude-opus-5.6/`](vehicle-dynamics/f1-night-duel/claude-opus-5.6/) |
-| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1507.1s | [`vehicle-dynamics/f1-night-duel/codex-gpt-6.3-astra/`](vehicle-dynamics/f1-night-duel/codex-gpt-6.3-astra/) |
+| **Claude Opus 5.6 (Max)** | Claude Code | **PASS (100%)** | 3568.5s | [`materials/prince-ruperts-drop/claude-opus-5.6/`](materials/prince-ruperts-drop/claude-opus-5.6/) |
+| **Codex GPT 6.3 Astra (Max)** | Codex CLI | **PASS (100%)** | 1191.9s | [`materials/prince-ruperts-drop/codex-gpt-6.3-astra/`](materials/prince-ruperts-drop/codex-gpt-6.3-astra/) |
+| **GLM 5.4 (Max)** | ZCode CLI | **PASS (100%)** | 3324.2s | [`materials/prince-ruperts-drop/glm-5.4/`](materials/prince-ruperts-drop/glm-5.4/) |
 
-*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](vehicle-dynamics/f1-night-duel/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
+*Showing the 3 most recent benchmark deliverables. See [`TELEMETRY.md`](materials/prince-ruperts-drop/TELEMETRY.md) for the complete multi-model leaderboard, full token metrics, cache ratios, and runtime verification logs.*
