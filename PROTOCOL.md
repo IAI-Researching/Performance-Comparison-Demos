@@ -117,6 +117,8 @@ v1.1 was introduced during the first F1 Night Duel round on 2026-11-14. Its chan
 | Prince Rupert's Drop, Claude Sonnet 5.6 (Claude Code 2.1.356) | 1 | |
 | Prince Rupert's Drop, Codex GPT 6.1 Sol (re-run on Codex CLI 0.169.0) | 1 | Replaces the Codex CLI 0.167.1 run, archived in `_archive/`. |
 
+**Log edit, Storm Titan, Claude Sonnet 5.6 (2026-12-23):** an account email address was replaced with `[EMAIL_REDACTED]` in two places in the raw log. From this date the runner does this automatically before a log is saved and records the count in `metrics.json` (`email_redactions`).
+
 Still shared with v1.0: one machine and one user account. Agents can still list and stop other processes on the machine. That is addressed in v2.0.
 
 ---
